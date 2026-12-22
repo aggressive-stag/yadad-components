@@ -263,6 +263,11 @@ export function seriesWeekLine(count = 12): SeriesGroupProps[] {
   );
 }
 
+/** Large and negative values: the axis needs room for seven digits and has to go below zero. */
+export function seriesWideRange(): SeriesGroupProps[] {
+  return [1_400_000, 620_000, -380_000, 0, 95_000, -1_050_000].map((value, i) => ({ key: `m${i}`, label: `Month ${i + 1}`, value, text: value.toLocaleString("en-US") }));
+}
+
 /** A series with exactly one group (card 17c): the single point must show. */
 export function seriesSingleGroup(): SeriesGroupProps[] {
   const [only] = seriesWeekGroups(1);

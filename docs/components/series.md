@@ -63,6 +63,13 @@ The bar chart inside a 390px phone container: coarser ticks, the same data.
 *the series bar chart inside a phone-width frame (1280px, light).*
 
 
+## What the axis does
+
+- Bars, and lines of a `sum` or a `count`, start at zero. A `min`, `max` or `avg` line fits its data instead.
+- Values below zero are drawn below it: the axis goes down as far as they do, and a negative bar hangs from the zero line.
+- The space left of the axis grows with the longest number on it, so large values are not cut off.
+- The engine sends at most 200 groups. A date series longer than that keeps the newest.
+
 ## Theming
 
 - `--yadad-series-label-size` — label font size; default: token `--yadad-font-size-sm` (small text (labels, secondary, table cells))

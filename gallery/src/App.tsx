@@ -33,6 +33,7 @@ import {
   seriesSingleGroup,
   seriesWeekGroups,
   seriesWeekLine,
+  seriesWideRange,
   STRESS_LABEL_120,
   STRESS_WORD_40,
   stressChips,
@@ -1343,6 +1344,7 @@ const LAYOUT_ANCHORS = [
   "series-partial",
   "series-bar",
   "series-bar-many",
+  "series-bar-wide-range",
   "series-bar-loading",
   "series-bar-phone",
   "series-line",
@@ -1890,6 +1892,13 @@ export default function App(): ReactNode {
             "series-bar-many",
             "sixty groups: bars crowd and the x labels thin out",
             <Series label="Sets per week" display="bar" groups={seriesWeekGroups(60)} skipped={0} loading={false} measureLabel="Sum of sets" aggregation="sum" />,
+          )}
+          {state(
+            "series-bar-wide-range",
+            "large and negative values: the axis fits its longest number and goes below zero",
+            <div className="phone-frame">
+              <Series label="Profit per month" display="bar" groups={seriesWideRange()} skipped={0} loading={false} measureLabel="Sum of profit" aggregation="sum" />
+            </div>,
           )}
           {state(
             "series-bar-loading",

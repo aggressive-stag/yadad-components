@@ -71,7 +71,16 @@ export function labelEveryFor(count: number, plotWidth: number): number {
 
 /** Tick text from the tick value and the step size (chart chrome, not data). */
 export function tickText(v: number, step: number): string {
-  return v.toFixed(step >= 1 ? 0 : Math.min(6, Math.max(0, -Math.floor(Math.log10(step)) + 1)));
+  const text = v.toFixed(step >= 1 ? 0 : Math.min(6, Math.max(0, -Math.floor(Math.log10(step)) + 1)));
+  return Number(text) === 0 ? text.replace("-", "") : text; // a rounding error below zero is still zero
+}
+
+/** Room for one character of a tick label at the default size, a little generous. */
+const TICK_CHAR_PX = 9;
+
+/** The left margin the longest tick label needs; never less than MARGIN.left, so short axes keep their shape. */
+export function leftMargin(tickLabels: readonly string[]): number {
+  return Math.max(MARGIN.left, Math.max(0, ...tickLabels.map((t) => t.length)) * TICK_CHAR_PX + 8);
 }
 
 /**

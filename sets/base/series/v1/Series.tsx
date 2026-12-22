@@ -12,6 +12,7 @@ import {
   PHONE_TICKS,
   TARGET_TICKS,
   labelEveryFor,
+  leftMargin,
   measureFitsData,
   niceRange,
   niceTicks,
@@ -43,7 +44,7 @@ export interface SeriesStrings {
  *   formatted value) captioned by `label`, with `measureLabel` as the value
  *   header.
  * - `display: "bar"` (17b): an inline-SVG column chart — a value axis from
- *   zero with nice (1/2/5×10ⁿ) ticks and group labels under the bars.
+ *   zero (bars below it hang down) with nice (1/2/5×10ⁿ) ticks and group labels under the bars.
  * - `display: "line"` (17c): an inline-SVG line chart over the same axes and
  *   label thinning (shared in `chart.ts`). The line breaks at `null` — one
  *   path segment per run of non-null values — and every point carries a dot,
@@ -122,7 +123,6 @@ export function Series({
   const isChart = isBar || isLine;
   const chartReady = isChart && !loading && groups.length > 0;
   const W = containerW > 0 ? Math.round(containerW) : CHART_FALLBACK_WIDTH;
-  const plotW = Math.max(10, W - MARGIN.left - MARGIN.right);
   const plotH = CHART_HEIGHT - MARGIN.top - MARGIN.bottom;
   const phone = W < CHART_PHONE_WIDTH;
   const targetTicks = phone ? PHONE_TICKS : TARGET_TICKS;
@@ -138,6 +138,9 @@ export function Series({
     if (isBar || !fits) {
       const positives = numeric.filter((v) => v > 0);
       const max = positives.length > 0 ? Math.max(...positives) : 0;
+      const min = Math.min(0, ...numeric);
+      // Below zero the axis has to go there too: a loss drawn at the zero line reads as nothing.
+      if (min < 0) return niceRange(min, max, targetTicks);
       const { ticks, top } = niceTicks(max, targetTicks);
       return { ticks, low: 0, top: top === 0 ? 1 : top };
     }
@@ -147,9 +150,13 @@ export function Series({
   })();
   const { ticks, low, top } = axis;
   const step = ticks.length > 1 ? (ticks[1] ?? 1) - (ticks[0] ?? 0) : 1;
+  const left = leftMargin(ticks.map((t) => tickText(t, step)));
+  const plotW = Math.max(10, W - left - MARGIN.right);
   const labelEvery = chartReady ? labelEveryFor(groups.length, plotW) : 1;
   const baseY = MARGIN.top + plotH;
   const yFor = (v: number): number => baseY - ((v - low) / (top - low)) * plotH;
+  // Where zero is: the bottom of the plot, unless the axis goes below it. Bars and gap dashes stand here.
+  const zeroY = low < 0 && top >= 0 ? yFor(0) : baseY;
 
   // Roving tabindex (17b/17c): one tab stop across the *drawn* marks — gap
   // groups have no focusable node, so the roving index walks the value
@@ -182,7 +189,7 @@ export function Series({
 
   const slot = chartReady ? plotW / groups.length : 0;
   const barW = chartReady ? Math.min(48, slot * 0.62) : 0;
-  const cxFor = (i: number): number => MARGIN.left + slot * i + slot / 2;
+  const cxFor = (i: number): number => left + slot * i + slot / 2;
 
   // The line's path: one subpath (one `M…L…`) per run of non-null values —
   // `null` is a gap, so the line breaks there instead of bridging to a zero
@@ -250,13 +257,13 @@ export function Series({
                 <g data-part="axis">
                   {ticks.map((t) => (
                     <g key={`tick-${t}`} data-part="tick">
-                      <line data-part="gridline" x1={MARGIN.left} x2={W - MARGIN.right} y1={yFor(t)} y2={yFor(t)} />
-                      <text data-part="tick-label" x={MARGIN.left - 6} y={yFor(t) + 4} textAnchor="end">
+                      <line data-part="gridline" x1={left} x2={W - MARGIN.right} y1={yFor(t)} y2={yFor(t)} />
+                      <text data-part="tick-label" x={left - 6} y={yFor(t) + 4} textAnchor="end">
                         {tickText(t, step)}
                       </text>
                     </g>
                   ))}
-                  <line data-part="baseline" x1={MARGIN.left} x2={W - MARGIN.right} y1={baseY} y2={baseY} />
+                  <line data-part="baseline" x1={left} x2={W - MARGIN.right} y1={zeroY} y2={zeroY} />
                 </g>
                 {isLine && linePath !== "" && <path data-part="line" d={linePath} />}
                 {groups.map((g, i) => {
@@ -268,7 +275,7 @@ export function Series({
                     return (
                       <g key={g.key} data-part="gap-group">
                         <title>{`${g.label}: ${g.text}`}</title>
-                        <text data-part="gap-dash" x={cx} y={baseY - 4} textAnchor="middle">
+                        <text data-part="gap-dash" x={cx} y={zeroY - 4} textAnchor="middle">
                           –
                         </text>
                       </g>
@@ -297,7 +304,8 @@ export function Series({
                       </g>
                     );
                   }
-                  const h = Math.max(1, (Math.max(0, g.value) / top) * plotH);
+                  const valueY = yFor(g.value);
+                  const h = Math.max(1, Math.abs(zeroY - valueY));
                   return (
                     <g
                       key={g.key}
@@ -314,7 +322,7 @@ export function Series({
                       onKeyDown={onMarkKeyDown(i)}
                     >
                       <title>{`${g.label}: ${g.text}`}</title>
-                      <rect data-part="bar" data-active={active === i || undefined} x={cx - barW / 2} y={baseY - h} width={barW} height={h} rx={2} />
+                      <rect data-part="bar" data-active={active === i || undefined} x={cx - barW / 2} y={g.value < 0 ? zeroY : zeroY - h} width={barW} height={h} rx={2} />
                       {showLabel && (
                         <text data-part={labelPart} x={cx} y={CHART_HEIGHT - 10} textAnchor="middle">
                           {g.label}
