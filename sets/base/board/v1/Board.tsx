@@ -419,7 +419,7 @@ function ColumnView({
           }
         : {})}
     >
-      <h2 id={headingId} data-part="column-heading">
+      <h3 id={headingId} data-part="column-heading">
         <span data-part="column-label">
           {paletteSlot(column.color) !== undefined && <span data-part="swatch" data-slot={paletteSlot(column.color)} aria-hidden="true" />}
           {column.label}
@@ -429,7 +429,7 @@ function ColumnView({
             {column.count}
           </span>
         )}
-      </h2>
+      </h3>
       {slim ? null : (
       <ul data-part="cards" aria-labelledby={headingId} {...(scrollFocusable ? { tabIndex: 0 } : {})}>
         {column.cards.length === 0 && loading ? (

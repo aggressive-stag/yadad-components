@@ -125,6 +125,19 @@ The renderer wraps each Input in [FieldFrame](./field-frame.md) (label, required
 *the reference Display: the label with its colour-hint dot (1280px, light).*
 
 
+## Keyboard
+
+With fewer than 8 choices the picker is the browser's own select. From 8 on it is a text box with a list:
+
+| Key | What it does |
+|---|---|
+| Typing | Filters the loaded choices. The current label is selected on entry, so typing replaces it |
+| Arrow Down, Arrow Up | Opens the list, then moves through it |
+| Enter | Picks the highlighted choice |
+| Escape | Closes the list and puts the current label back |
+
+Emptying the box and leaving it clears the field, unless it is required.
+
 ## Theming
 
 - `--yadad-reference-status-gap` — space between the picker and the status line; default: token `--yadad-space-1` (spacing scale, step 1 (tightest))

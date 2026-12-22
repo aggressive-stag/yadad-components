@@ -1,5 +1,5 @@
 import type { DisplayProps, InputProps, TagsField } from "@yadad/core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 /** Trim and collapse runs of spaces — the whole normalization this set applies (RFC 0008 item 15). */
@@ -25,17 +25,28 @@ export function TagsInput({ inputId, field, value, onChange, invalid, describedB
     onChange([...tags, tag]);
     setDraft("");
   };
+  // The pressed remove button goes away with its tag; focus moves to the next tag's, or to the text field.
+  const root = useRef<HTMLDivElement>(null);
+  const removedAt = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const at = removedAt.current;
+    if (at === undefined) return;
+    removedAt.current = undefined;
+    const buttons = root.current?.querySelectorAll<HTMLElement>('[data-part="remove"]') ?? [];
+    const next = buttons[Math.min(at, buttons.length - 1)] ?? root.current?.querySelector<HTMLElement>('[data-part="add-input"]');
+    next?.focus();
+  }, [tags.length]);
   const remove = (at: number): void => {
     const next = tags.filter((_, i) => i !== at);
     onChange(next.length === 0 ? undefined : next);
   };
   return (
-    <div data-yadad="tags" data-part="input">
+    <div ref={root} data-yadad="tags" data-part="input">
       <ul data-part="chips">
         {tags.map((tag, i) => (
           <li key={`${tag}-${i}`} data-part="chip">
             <span data-part="chip-label">{tag}</span>
-            <button type="button" data-part="remove" aria-label={`Remove ${tag}`} onClick={() => remove(i)}>
+            <button type="button" data-part="remove" aria-label={`Remove ${tag}`} onClick={() => { removedAt.current = i; remove(i); }}>
               ×
             </button>
           </li>
@@ -51,6 +62,7 @@ export function TagsInput({ inputId, field, value, onChange, invalid, describedB
           onChange={(e) => setDraft(e.target.value)}
           onBlur={add}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return; // Enter confirms the word being composed, not a tag
             if (e.key === "Enter") {
               e.preventDefault();
               add();

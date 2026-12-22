@@ -7,6 +7,9 @@ import type { ReactNode } from "react";
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
+/** A field in the dialog's body the user can type in or change. */
+const FIELD = ["input", "select", "textarea"].map((tag) => `[data-part="body"] ${tag}:not([disabled]):not([type="hidden"])`).join(",");
+
 /** Extra to DialogProps: modal={false} renders the dialog in-flow (open, no
  * top layer, no focus capture, no inert) for demos and print. A host renders
  * a Dialog only while it is open, so the default is modal. `closeLabel` is
@@ -50,7 +53,8 @@ export function Dialog({ label, onClose, children, modal = true, closeLabel }: D
     const inerted: Element[] = [];
     const markSiblings = (node: Element): void => {
       for (const sibling of node.parentElement?.children ?? []) {
-        if (sibling !== node && !sibling.contains(el)) {
+        // One that is inert already belongs to someone else (the host, an outer dialog): leave it.
+        if (sibling !== node && !sibling.contains(el) && !sibling.hasAttribute("inert")) {
           sibling.setAttribute("inert", "");
           inerted.push(sibling);
         }
@@ -59,7 +63,8 @@ export function Dialog({ label, onClose, children, modal = true, closeLabel }: D
     for (let node: Element = el; node !== document.body && node.parentElement !== null; node = node.parentElement) {
       markSiblings(node);
     }
-    const first = el.querySelector<HTMLElement>(FOCUSABLE);
+    // A dialog that asks something starts in the answer, not on its close button.
+    const first = el.querySelector<HTMLElement>(FIELD) ?? el.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? el).focus();
     return () => {
       for (const branch of inerted) branch.removeAttribute("inert");

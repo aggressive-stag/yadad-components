@@ -62,6 +62,10 @@ The same board in a 390px viewport: one column at a time with snap scrolling.
 *the board in the dark theme (1280px, light).*
 
 
+## Keyboard
+
+Cards are ordinary content: Tab reaches each card's button, then "Move to…" and its actions. "Move to…" opens a list of the columns, which is the way to move a card without dragging it. Escape closes an open panel and returns to its button.
+
 ## Theming
 
 - `--yadad-board-font-family` — font stack; default: token `--yadad-font-family` (base font stack)

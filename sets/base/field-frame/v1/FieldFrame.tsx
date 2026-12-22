@@ -16,8 +16,8 @@ export function FieldFrame({ inputId, errorId, label, required, errors, children
       {children}
       {errors.length > 0 && (
         <div id={errorId} data-part="errors" role="alert">
-          {errors.map((e) => (
-            <p key={`${e.path} ${e.code}`} data-part="error" data-code={e.code}>
+          {errors.map((e, i) => (
+            <p key={i} data-part="error" data-code={e.code}>
               {e.message}
             </p>
           ))}

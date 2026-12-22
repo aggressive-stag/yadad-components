@@ -128,7 +128,12 @@ function ReferenceCombobox({ inputId, field, value, onChange, invalid, described
           aria-labelledby={labelledBy}
           placeholder={strings.chooseLabel ?? "Choose…"}
           value={query ?? shownLabel}
-          onClick={show}
+          // The whole label is selected, so typing replaces it instead of adding to it.
+          onFocus={(e) => e.currentTarget.select()}
+          onClick={(e) => {
+            if (!open) e.currentTarget.select();
+            show();
+          }}
           onChange={(e) => {
             setQuery(e.target.value);
             setActive(0);
@@ -140,6 +145,7 @@ function ReferenceCombobox({ inputId, field, value, onChange, invalid, described
             close();
           }}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return; // Enter confirms the word being composed, not an option
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
               if (!open) show();

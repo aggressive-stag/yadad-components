@@ -52,6 +52,16 @@ export function Pager({ onFirst, onPrev, onNext, hasPrev, hasNext, info, firstLa
   );
 }
 
+/** Every word the table pager says, as a prop; each default is the engine's own English. */
+export interface TablePagerStrings {
+  /** Default: "Previous". */
+  readonly previousLabel?: string;
+  /** Default: "Next". */
+  readonly nextLabel?: string;
+  /** Default: `Page ${page} of ${pageCount}`, or `Page ${page}` when the count is not known. */
+  readonly pageLabel?: (page: number, pageCount: number | undefined) => string;
+}
+
 /**
  * The `layout.Pager` registry component (RFC 0008 item 11, engine 47e): the
  * renderer owns page state and hands enabled-ness through `hasPrevious`/
@@ -65,14 +75,14 @@ export function Pager({ onFirst, onPrev, onNext, hasPrev, hasNext, info, firstLa
  * disabled ends come free from the Button, and focus rings are the set's
  * Button rings. Cursor mode (`pageCount` undefined) shows "Page N".
  */
-export function TablePager({ label, hasPrevious, hasNext, page, pageCount, onPrevious, onNext }: CorePagerProps): ReactNode {
+export function TablePager({ label, hasPrevious, hasNext, page, pageCount, onPrevious, onNext, strings = {} }: CorePagerProps & { strings?: TablePagerStrings }): ReactNode {
   return (
     <nav data-yadad="pager" data-yadad-pager="" data-part="root" aria-label={label}>
-      <Button label="Previous" type="button" variant="secondary" disabled={!hasPrevious} {...(hasPrevious ? { onPress: onPrevious } : {})} />
+      <Button label={strings.previousLabel ?? "Previous"} type="button" variant="secondary" disabled={!hasPrevious} {...(hasPrevious ? { onPress: onPrevious } : {})} />
       <span data-part="info" aria-current="true">
-        {pageCount === undefined ? `Page ${page}` : `Page ${page} of ${pageCount}`}
+        {strings.pageLabel?.(page, pageCount) ?? (pageCount === undefined ? `Page ${page}` : `Page ${page} of ${pageCount}`)}
       </span>
-      <Button label="Next" type="button" variant="secondary" disabled={!hasNext} {...(hasNext ? { onPress: onNext } : {})} />
+      <Button label={strings.nextLabel ?? "Next"} type="button" variant="secondary" disabled={!hasNext} {...(hasNext ? { onPress: onNext } : {})} />
     </nav>
   );
 }

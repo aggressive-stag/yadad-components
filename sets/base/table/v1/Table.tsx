@@ -1,7 +1,7 @@
 "use client";
 
 import type { RecordActionItem, TableProps } from "@yadad/core";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Menu } from "../../../internal/menu/v1/index.js";
 import { Skeleton } from "../../../internal/skeleton/v1/index.js";
 import type { ReactNode } from "react";
@@ -24,9 +24,9 @@ export interface TableStrings {
   readonly workingLabel?: string;
   /** Phone menu trigger text. Default: "Actions…". */
   readonly menuLabel?: string;
-  /** Phone menu trigger accessible name. Called with the table caption (pre-existing wiring). Default: `Actions (${caption})`. */
+  /** Phone menu trigger accessible name. Called with the table caption. Default: the trigger's text and the row's first cell. */
   readonly menuAriaLabel?: (rowLabel: string) => string;
-  /** Open phone menu panel accessible name. Called with the table caption. Default: `Actions (${caption})`. */
+  /** Open phone menu panel accessible name. Called with the table caption. Default: the trigger's text and the row's first cell. */
   readonly menuPanelAriaLabel?: (rowLabel: string) => string;
   /** Phone menu cancel button. Default: "Cancel". */
   readonly cancelLabel?: string;
@@ -63,7 +63,7 @@ function ActionButton({ action, disabled }: { action: RecordActionItem; disabled
  * "Working...". There is no disabled-with-a-reason state: the renderer hides
  * unavailable actions instead.
  */
-function RowActions({ actions, rowLabel, strings }: { actions: readonly RecordActionItem[]; rowLabel: string; strings: TableStrings }): ReactNode {
+function RowActions({ actions, caption, nameCellId, strings }: { actions: readonly RecordActionItem[]; caption: string; nameCellId: string; strings: TableStrings }): ReactNode {
   const [phone, setPhone] = useState(isPhone);
 
   // Re-evaluate the phone breakpoint; jsdom has no matchMedia (desktop).
@@ -86,6 +86,9 @@ function RowActions({ actions, rowLabel, strings }: { actions: readonly RecordAc
   );
 
   const useMenu = phone && actions.length > 1;
+  const triggerId = `${nameCellId}-actions`;
+  // Named by the row's first cell, whatever it holds, so twenty rows are not twenty equal buttons.
+  const nameOf = (own: ((caption: string) => string) | undefined) => (own ? { "aria-label": own(caption) } : { "aria-labelledby": `${triggerId} ${nameCellId}` });
 
   return (
     <Menu>
@@ -98,12 +101,13 @@ function RowActions({ actions, rowLabel, strings }: { actions: readonly RecordAc
           {useMenu ? (
             <button
               ref={triggerRef}
+              id={triggerId}
               type="button"
               data-part="actions-trigger"
               data-yadad-focus-return="actions"
               aria-haspopup="true"
               aria-expanded={open}
-              aria-label={(strings.menuAriaLabel ?? ((row: string) => `Actions (${row})`))(rowLabel)}
+              {...nameOf(strings.menuAriaLabel)}
               onClick={openMenu}
             >
               {strings.menuLabel ?? "Actions…"}
@@ -122,7 +126,7 @@ function RowActions({ actions, rowLabel, strings }: { actions: readonly RecordAc
               data-part="actions-panel"
               data-yadad-focus-return="actions"
               role="group"
-              aria-label={(strings.menuPanelAriaLabel ?? ((row: string) => `Actions (${row})`))(rowLabel)}
+              {...nameOf(strings.menuPanelAriaLabel)}
             >
               {actions.map((a) => (
                 <ActionButton key={a.id} action={a} disabled={pending} />
@@ -156,6 +160,7 @@ const ACTIONS_COLUMN_ID = "_actions";
  * virtualization arrives with a later version.
  */
 export function Table({ caption, columns, rows, onSort, empty, actionsLabel, strings = {}, loading = false, skeletonRows = 5 }: TableProps<ReactNode> & { strings?: TableStrings; loading?: boolean; skeletonRows?: number }): ReactNode {
+  const base = useId();
   const hasActions = rows.some((row) => row.actions !== undefined && row.actions.length > 0);
   return (
     <div data-yadad="table" data-part="root">
@@ -207,16 +212,16 @@ export function Table({ caption, columns, rows, onSort, empty, actionsLabel, str
               </td>
             </tr>
           ) : (
-            rows.map((row) => (
+            rows.map((row, r) => (
               <tr key={row.id} role="row" data-yadad-row={row.id} data-part="row">
                 {row.cells.map((cell, i) => (
-                  <td key={columns[i]?.id ?? i} role="cell" data-label={columns[i]?.label} data-part="cell" data-column-id={columns[i]?.id}>
+                  <td key={columns[i]?.id ?? i} {...(i === 0 && hasActions ? { id: `${base}-row${r}` } : {})} role="cell" data-label={columns[i]?.label} data-part="cell" data-column-id={columns[i]?.id}>
                     {cell}
                   </td>
                 ))}
                 {hasActions ? (
                   <td role="cell" data-label={actionsLabel ?? "Actions"} data-part="cell" data-col="actions" data-column-id={ACTIONS_COLUMN_ID}>
-                    {row.actions && row.actions.length > 0 ? <RowActions actions={row.actions} rowLabel={caption} strings={strings} /> : null}
+                    {row.actions && row.actions.length > 0 ? <RowActions actions={row.actions} caption={caption} nameCellId={`${base}-row${r}`} strings={strings} /> : null}
                   </td>
                 ) : null}
               </tr>
