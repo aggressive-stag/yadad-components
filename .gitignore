@@ -7,3 +7,6 @@ dist/
 coverage/
 *.tsbuildinfo
 .npmrc
+
+# Screenshots a browser check leaves in the root
+/*.png
