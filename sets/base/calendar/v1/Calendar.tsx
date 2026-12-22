@@ -1,7 +1,7 @@
 "use client";
 
 import type { CalendarDayProps, CalendarEntry, CalendarMode, CalendarProps } from "@yadad/core";
-import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
+import type { CSSProperties, DragEvent, KeyboardEvent, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Menu } from "../../../internal/menu/v1/index.js";
 import { Check } from "../../../internal/check/v1/index.js";
@@ -41,6 +41,8 @@ export interface CalendarStrings {
   readonly cancelLabel?: string;
   /** "Move to day…" trigger text. Default: "Move to day…". */
   readonly moveLabel?: string;
+  /** "Move to day…" trigger accessible name. Default: `Move to day… ${entryLabel}`. */
+  readonly moveAriaLabel?: (entryLabel: string) => string;
   /** Move panel accessible name. Default: `Move ${entryLabel} to day`. */
   readonly movePanelAriaLabel?: (entryLabel: string) => string;
   /** Move panel field label. Default: `New day for ${entryLabel}`. */
@@ -98,6 +100,12 @@ function weekRows(days: readonly CalendarDayProps<ReactNode>[], columns = 7): Ca
   return rows;
 }
 
+/** Is focus inside this element? Asked while rendering, so before a new period takes the old cells away. */
+const holdsFocus = (el: HTMLElement | null): boolean => el !== null && el.contains(document.activeElement);
+
+/** Focus was inside, and the element that had it is gone: the page is left with nothing focused. */
+const focusWasRemoved = (wasInside: boolean): boolean => wasInside && (document.activeElement === null || document.activeElement === document.body);
+
 /** callback ref (stable): focus the element the moment it mounts */
 const focusOnMount = (el: HTMLElement | null): void => {
   el?.focus();
@@ -120,7 +128,7 @@ function MoveControl({ entry, day, onMove, strings }: { entry: CalendarEntry<Rea
     <Menu focusPanelOnOpen={false} onOpen={() => setValue(day)}>
       {({ open, openMenu, close, triggerRef, wrapperProps }) =>
         !open ? (
-          <button ref={triggerRef} type="button" data-part="move-trigger" data-yadad-focus-return="move" onClick={openMenu}>
+          <button ref={triggerRef} type="button" data-part="move-trigger" data-yadad-focus-return="move" aria-label={(strings.moveAriaLabel ?? ((label: string) => `${strings.moveLabel ?? "Move to day…"} ${label}`))(entry.label)} onClick={openMenu}>
             {strings.moveLabel ?? "Move to day…"}
           </button>
         ) : (
@@ -129,7 +137,7 @@ function MoveControl({ entry, day, onMove, strings }: { entry: CalendarEntry<Rea
               {(strings.moveToLabel ?? ((label: string) => `New day for ${label}`))(entry.label)}
             </label>
             <input id={inputId} type="date" data-part="move-input" ref={focusOnMount} value={value} onChange={(e) => setValue(e.target.value)} />
-            <button type="button" data-part="move-confirm" onClick={() => { onMove(entry.id, value); close(); }}>
+            <button type="button" data-part="move-confirm" disabled={value === ""} onClick={() => { onMove(entry.id, value); close(); }}>
               {strings.moveConfirmLabel ?? "Move"}
             </button>
             <button type="button" data-part="move-cancel" onClick={close}>
@@ -230,6 +238,9 @@ function DoneToggle({ entry, strings }: { entry: CalendarEntry<ReactNode>; strin
   );
 }
 
+/** The entry id's own drag type, so text or a link dragged in from elsewhere is not taken for an entry. */
+const DRAG_TYPE = "application/x-yadad-calendar-entry";
+
 /** The date of the day cell under a point, other than the entry's own; undefined elsewhere. */
 function dayUnder(x: number, y: number, ownDay: string): string | undefined {
   const date = document.elementFromPoint(x, y)?.closest('[data-part="day"]')?.getAttribute("data-date");
@@ -292,6 +303,7 @@ function EntryView({
                 e.preventDefault();
                 return;
               }
+              e.dataTransfer.setData(DRAG_TYPE, entry.id);
               e.dataTransfer.setData("text/plain", entry.id);
               e.dataTransfer.effectAllowed = "move";
             }
@@ -355,6 +367,7 @@ function DayCell({
   const visible = expanded || day.overflow === undefined ? day.entries : day.entries.slice(0, day.overflow.shown);
   const hidden = day.entries.length - visible.length;
   const canDrop = !!onMove;
+  const hasEntry = (e: DragEvent<HTMLElement>): boolean => e.dataTransfer.types.includes(DRAG_TYPE);
   return (
     <div
       ref={(el) => registerCell(day.date, el)}
@@ -370,14 +383,30 @@ function DayCell({
       data-today={day.isToday}
       data-earlier={earlier ? "true" : undefined}
       data-drag-over={canDrop && dragOver ? "true" : undefined}
-      onDragOver={canDrop ? (e) => e.preventDefault() : undefined}
-      onDragEnter={canDrop ? () => onDragEnter?.(day.date) : undefined}
-      onDragLeave={canDrop ? () => onDragLeave?.(day.date) : undefined}
+      onDragOver={
+        canDrop
+          ? (e) => {
+              if (!hasEntry(e)) return;
+              e.preventDefault();
+              onDragEnter?.(day.date);
+            }
+          : undefined
+      }
+      onDragEnter={canDrop ? (e) => hasEntry(e) && onDragEnter?.(day.date) : undefined}
+      onDragLeave={
+        canDrop
+          ? (e) => {
+              // Crossing from the cell onto something inside it is not leaving.
+              if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+              onDragLeave?.(day.date);
+            }
+          : undefined
+      }
       onDrop={
         canDrop
           ? (e) => {
               e.preventDefault();
-              const id = e.dataTransfer.getData("text/plain");
+              const id = e.dataTransfer.getData(DRAG_TYPE);
               if (id) onDrop?.(day.date, id);
             }
           : undefined
@@ -468,10 +497,11 @@ function Navigator({
   const listRoot = (): HTMLElement | null =>
     navRef.current?.closest('[data-yadad="calendar"]')?.querySelector<HTMLElement>('[data-part="grid"]') ?? null;
 
+  const hadFocus = holdsFocus(navRef.current);
   useEffect(() => {
     if (!days.some((d) => d.date === selectedDate)) {
       setSelectedDate(days.find((d) => d.isToday)?.date ?? days.find((d) => d.inMonth)?.date ?? days[0]?.date ?? "");
-      pendingFocusRef.current = true;
+      if (focusWasRemoved(hadFocus)) pendingFocusRef.current = true;
     }
   }, [days]);
 
@@ -820,10 +850,18 @@ export function Calendar({
   const cellsRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const pendingFocusRef = useRef(false);
 
+  const gridRef = useRef<HTMLDivElement>(null);
+  const hadFocus = holdsFocus(gridRef.current);
+  // A new period moves focus into the grid only when it was there: after a page key (which sets the
+  // flag itself), or when the focused cell went away with the old period. Pressing Previous, Next or
+  // Today leaves focus on the button, so it can be pressed again.
   useEffect(() => {
+    if (focusWasRemoved(hadFocus)) pendingFocusRef.current = true;
     if (!dates.includes(focusedDate)) {
       setFocusedDate(days.find((d) => d.isToday)?.date ?? days[0]?.date ?? "");
-      pendingFocusRef.current = true;
+    } else if (pendingFocusRef.current) {
+      pendingFocusRef.current = false;
+      cellsRef.current.get(focusedDate)?.focus();
     }
   }, [days]);
 
@@ -1030,6 +1068,7 @@ export function Calendar({
 
       <div
         role="grid"
+        ref={gridRef}
         aria-labelledby={titleId}
         aria-busy={loading ? true : undefined}
         data-part="grid"

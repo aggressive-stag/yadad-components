@@ -61,6 +61,20 @@ In a 390px container the month collapses to a pinned week strip and the entries 
 *the calendar month in the dark theme (1280px, light).*
 
 
+## Keyboard
+
+One day is in the Tab order at a time; Tab goes on from it to its own entries.
+
+| Key | What it does |
+|---|---|
+| Arrow keys | The day before or after, or the same day a week up or down |
+| Home, End | The first or last day of the row |
+| Page Up, Page Down | The previous or next period; focus stays in the grid |
+| Tab | The day's entries, their done box, "Move to day…" and actions |
+| Escape | Closes an open move or actions panel and returns to its button |
+
+Previous, Today and Next keep the focus, so a period further away is several presses of one button. "Move to day…" is the way to move an entry without dragging it.
+
 ## Theming
 
 - `--yadad-calendar-font-family` — font stack; default: token `--yadad-font-family` (base font stack)
