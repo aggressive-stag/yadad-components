@@ -1,6 +1,6 @@
 {
   "name": "@yadad/components",
-  "version": "0.51.1",
+  "version": "0.51.2",
   "description": "The yadad base component set: themeable, accessible field and layout components for the yadad renderer.",
   "license": "MIT",
   "type": "module",
