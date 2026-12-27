@@ -47,6 +47,7 @@ import {
   weekGridDates,
   weekTitle,
 } from "./fixtures.js";
+import { OpenControlsStates } from "./OpenControls.js";
 import "./gallery.css";
 
 const { FieldFrame, Section, Button, Table, ErrorSummary, Tabs, Panel, Calendar: CalendarMaybe, Board: BoardMaybe, Dialog: DialogMaybe } = baseRegistry.layout;
@@ -2339,6 +2340,8 @@ export default function App(): ReactNode {
             <DialogDemo />,
           )}
         </section>
+
+        <OpenControlsStates />
 
         <StressStates />
       </div>
