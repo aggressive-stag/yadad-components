@@ -8,6 +8,6 @@
     "declarationMap": true,
     "sourceMap": true
   },
-  "include": ["sets", "registry"],
+  "include": ["sets", "registry", "probe"],
   "exclude": ["**/*.test.ts", "**/*.test.tsx"]
 }

@@ -1,7 +1,7 @@
 /**
  * Shared layout audit over the whole gallery (UI-polish round, card 34a).
  *
- * Runs the probe in gallery/check/lib/layout-audit.ts over every gallery
+ * Runs the probe in probe/layout-probe.ts over every gallery
  * section at 1280x800, 390x844 touch and 320x568, in light and dark, and
  * exits non-zero on any finding that is not on the allow-list below. Each
  * allow-list entry says WHY the pattern is intended — a green run with an
@@ -21,7 +21,7 @@
  */
 import { chromium, type Page } from "playwright-core";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { auditLayout, type LayoutFinding } from "./lib/layout-audit.ts";
+import { auditLayout, type LayoutFinding } from "../../probe/layout-probe.ts";
 
 const url = process.env.GALLERY_URL || "http://localhost:5199/";
 const launch: { executablePath?: string } = process.env.PLAYWRIGHT_EXECUTABLE_PATH

@@ -19,5 +19,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["sets", "registry", "gallery/src", "gallery/src/gallery-globals.d.ts"]
+  "include": ["sets", "registry", "probe", "gallery/src", "gallery/src/gallery-globals.d.ts"]
 }
