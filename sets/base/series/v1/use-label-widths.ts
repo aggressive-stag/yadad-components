@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import type { RefObject } from "react";
-import { LABEL_CHAR_PX } from "./chart.js";
+import { BASE_FONT_PX, LABEL_CHAR_PX } from "./chart.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -11,7 +11,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
  * drawn label that changes size (web font, theme or text size: none of them
  * resizes the chart) triggers another measurement. Where nothing can be
  * measured (SSR, jsdom, a hidden chart) the width is estimated from the
- * character count.
+ * character count. `fontSize` is the larger of the painted x and tick label
+ * sizes, which the chart's margins follow.
  */
 export function useLabelWidths(
   svgRef: RefObject<SVGSVGElement | null>,
@@ -20,9 +21,9 @@ export function useLabelWidths(
   labelPart: string,
   chartReady: boolean,
   chartWidth: number,
-): number[] {
+): { widths: number[]; fontSize: number } {
   const key = JSON.stringify([labelPart, labels]);
-  const [measured, setMeasured] = useState<{ key: string; widths: number[] } | null>(null);
+  const [measured, setMeasured] = useState<{ key: string; widths: number[]; fontSize: number } | null>(null);
 
   const measure = useCallback((): void => {
     const svg = svgRef.current;
@@ -40,10 +41,16 @@ export function useLabelWidths(
       text.textContent = t;
       return text.getComputedTextLength();
     });
+    const sizeOf = (): number => parseFloat(getComputedStyle(text).fontSize) || 0;
+    const labelSize = sizeOf();
+    text.setAttribute("data-part", "tick-label");
+    const fontSize = Math.max(labelSize, sizeOf()) || BASE_FONT_PX;
     group.remove();
     if (!widths.some((w) => w > 0)) return; // not rendered (display: none): keep what is known
     setMeasured((last) =>
-      last?.key === key && last.widths.every((w, i) => w === widths[i]) ? last : { key, widths },
+      last?.key === key && last.fontSize === fontSize && last.widths.every((w, i) => w === widths[i])
+        ? last
+        : { key, widths, fontSize },
     );
   }, [svgRef, key, markPart]);
 
@@ -61,5 +68,9 @@ export function useLabelWidths(
     return () => ro.disconnect();
   }, [chartReady, measure, svgRef, labelPart, chartWidth, measured]);
 
-  return measured?.key === key ? measured.widths : labels.map((l) => Array.from(l).length * LABEL_CHAR_PX);
+  // The size outlives a change of labels: it is the chart's, not the data's.
+  return {
+    widths: measured?.key === key ? measured.widths : labels.map((l) => Array.from(l).length * LABEL_CHAR_PX),
+    fontSize: measured?.fontSize ?? BASE_FONT_PX,
+  };
 }

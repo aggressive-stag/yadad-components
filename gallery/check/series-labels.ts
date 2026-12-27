@@ -4,7 +4,8 @@
  * chart in the gallery, at 1280 and at 390x844 with touch, light and dark:
  * no two label boxes overlap, none leaves the chart, the first and last group
  * keep their labels (the last alone where two cannot fit), and the table
- * keeps every full label. Then: narrowing the window re-thins, and so does a
+ * keeps every full label. No y tick is cut off by the chart, no x label
+ * touches a y tick, and the plot keeps its height. Then: narrowing the window re-thins, and so does a
  * larger label size (a host's CSS, then 200% text), with no chart resized.
  *
  * Run from the repo root (gallery running on 5199):
@@ -25,6 +26,8 @@ interface Chart {
   drawn: string[];
   all: string[];
   problems: string[];
+  /** From the lowest gridline to the highest. */
+  plotHeight: number;
   /** One label alone, too wide for a second of its size beside it. */
   noRoomForTwo: boolean;
 }
@@ -44,7 +47,18 @@ async function charts(page: Page): Promise<Chart[]> {
         const before = boxes[i - 1];
         if (before && box.left < before.box.right) problems.push(`"${before.text}" overlaps "${text}" by ${(before.box.right - box.left).toFixed(0)}px`);
       });
+      // The y ticks: whole inside the chart, and clear of the x labels below them.
+      for (const e of root.querySelectorAll('[data-part="tick-label"]')) {
+        const tick = e.getBoundingClientRect();
+        const text = e.textContent ?? "";
+        if (tick.top < svg.top - 0.5 || tick.left < svg.left - 0.5) problems.push(`tick "${text}" is clipped (top ${(tick.top - svg.top).toFixed(1)}px, left ${(tick.left - svg.left).toFixed(1)}px)`);
+        for (const x of boxes) {
+          if (tick.right > x.box.left - 2 && tick.left < x.box.right + 2 && tick.bottom > x.box.top + 1 && tick.top < x.box.bottom - 1) problems.push(`"${x.text}" touches tick "${text}"`);
+        }
+      }
+      const grid = [...root.querySelectorAll('[data-part="gridline"]')].map((e) => e.getBoundingClientRect().top);
       return {
+        plotHeight: Math.round(Math.max(...grid) - Math.min(...grid)),
         id: root.id,
         drawn: boxes.map((b) => b.text),
         all: [...root.querySelectorAll('[data-part="group-label"]')].map((c) => c.textContent ?? ""),
@@ -60,6 +74,8 @@ const settle = (page: Page): Promise<void> => page.waitForTimeout(400);
 
 function judge(label: string, list: Chart[]): void {
   check(`${label}: charts found`, list.length >= 10, `${list.length}`);
+  // 260px of chart less its 10px top and 30px bottom margins; larger text makes the chart taller instead.
+  check(`${label}: plot keeps its height`, list.every((c) => c.plotHeight >= 219), [...new Set(list.map((c) => c.plotHeight))].join(","));
   for (const c of list) {
     // A label wider than the whole chart is cut with an ellipsis.
     const last = c.drawn.at(-1) ?? "";
@@ -125,6 +141,14 @@ try {
   const large = await charts(page);
   judge("200% text", large);
   check("larger text draws fewer labels", count(large, "series-bar-weekly") < count(wide, "series-bar-weekly"), `${count(wide, "series-bar-weekly")} -> ${count(large, "series-bar-weekly")}`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await settle(page);
+  // The narrowest case, where a chart can be too small for both end labels: only that nothing collides.
+  const small = await charts(page);
+  check("200% text at 390: nothing clipped, overlapping or touching", small.length >= 10 && small.every((c) => c.problems.length === 0), small.flatMap((c) => c.problems.map((p) => `${c.id}: ${p}`)).slice(0, 3).join("; "));
+  if (process.env.SHOT_DIR) await page.locator("#series-line-weekly-max").screenshot({ path: `${process.env.SHOT_DIR}/series-line-weekly-max-390-200pc.png` });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await settle(page);
   if (process.env.SHOT_DIR) await page.locator("#series-bar-weekly").screenshot({ path: `${process.env.SHOT_DIR}/series-bar-weekly-1280-200pc.png` });
   await context.close();
 } finally {

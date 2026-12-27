@@ -550,3 +550,56 @@ it("without a text measurement (SSR, jsdom) long labels are still thinned, from 
   const { container } = render(<Series {...base} display="bar" groups={weekly(12)} skipped={0} />);
   expectReadable(container, 640);
 });
+
+// ---------------------------------------------------------------- margins follow the text size
+
+describe("chart margins follow the label size", () => {
+  const BIG = '[data-part="tick-label"], [data-part="bar-label"], [data-part="x-label"] { font-size: 28px; }';
+  let restore = (): void => {};
+  let style: HTMLStyleElement | undefined;
+  beforeEach(() => {
+    restore = stubTextLength();
+  });
+  afterEach(() => {
+    restore();
+    style?.remove();
+    style = undefined;
+  });
+
+  const num = (el: Element, name: string): number => Number(el.getAttribute(name));
+  const geometry = (container: HTMLElement) => {
+    const lines = [...container.querySelectorAll('[data-part="gridline"]')];
+    const ys = lines.map((l) => num(l, "y1"));
+    const ticks = [...container.querySelectorAll('[data-part="tick-label"]')];
+    return {
+      height: Number(container.querySelector('[data-part="chart-svg"]')!.getAttribute("viewBox")!.split(" ")[3]),
+      left: num(lines[0]!, "x1"),
+      topTick: Math.min(...ticks.map((t) => num(t, "y"))),
+      bottomTick: Math.max(...ticks.map((t) => num(t, "y"))),
+      xLabel: num(container.querySelector('[data-part="bar-label"]')!, "y"),
+      plot: Math.max(...ys) - Math.min(...ys),
+      widestTick: Math.max(...ticks.map((t) => (t.textContent ?? "").length)),
+    };
+  };
+
+  it("keeps the chart exactly as it was at the default size", () => {
+    // jsdom's own default text is 16px; the theme's label size at 100% is 14px.
+    style = document.head.appendChild(document.createElement("style"));
+    style.textContent = BIG.replace("28px", "14px");
+    const { container } = renderAt(640, "bar", weekly(12));
+    expect(geometry(container)).toMatchObject({ height: 260, left: 36, topTick: 14, bottomTick: 234, xLabel: 250, plot: 220 });
+  });
+
+  it("makes room at twice the size: top tick whole, x labels clear of the zero tick, plot not shorter", () => {
+    style = document.head.appendChild(document.createElement("style"));
+    style.textContent = BIG;
+    const { container } = renderAt(640, "bar", weekly(12));
+    const g = geometry(container);
+    expect(g.plot).toBe(220);
+    // a 28px glyph rises about 26px above its baseline and hangs about 7px below it
+    expect(g.topTick - 26, "top tick inside the chart").toBeGreaterThanOrEqual(0);
+    expect(g.xLabel - 26, "x labels below the zero tick").toBeGreaterThanOrEqual(g.bottomTick + 6);
+    expect(g.xLabel + 7, "x labels inside the chart").toBeLessThanOrEqual(g.height);
+    expect(g.left, "room for the tick digits").toBeGreaterThanOrEqual(g.widestTick * 18);
+  });
+});

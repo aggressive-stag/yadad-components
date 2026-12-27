@@ -127,12 +127,31 @@ export function tickText(v: number, step: number): string {
   return Number(text) === 0 ? text.replace("-", "") : text; // a rounding error below zero is still zero
 }
 
+/** The label size the margins above are drawn for (`--yadad-font-size-sm` at 100% text). */
+export const BASE_FONT_PX = 14;
 /** Room for one character of a tick label at the default size, a little generous. */
 const TICK_CHAR_PX = 9;
 
-/** The left margin the longest tick label needs; never less than MARGIN.left, so short axes keep their shape. */
-export function leftMargin(tickLabels: readonly string[]): number {
-  return Math.max(MARGIN.left, Math.max(0, ...tickLabels.map((t) => t.length)) * TICK_CHAR_PX + 8);
+/**
+ * The margins the tick and x labels need at their painted size. Up to the
+ * default size they are `MARGIN`, so the chart keeps its shape. Larger text
+ * gets more room for the top tick, between the zero tick and the x labels,
+ * and for the tick digits; the chart grows taller by it, so the plot does not
+ * shrink.
+ */
+export function chartMargins(
+  fontPx: number,
+  tickLabels: readonly string[],
+): { top: number; bottom: number; left: number } {
+  const extra = Math.max(0, fontPx - BASE_FONT_PX);
+  const chars = Math.max(0, ...tickLabels.map((t) => t.length));
+  return {
+    // A glyph rises a little under its font size above the baseline.
+    top: MARGIN.top + Math.ceil(extra * 0.93),
+    // The x labels rise further and the zero tick hangs lower.
+    bottom: MARGIN.bottom + Math.ceil(extra * 1.25),
+    left: Math.max(MARGIN.left, Math.ceil(chars * TICK_CHAR_PX * Math.max(1, fontPx / BASE_FONT_PX)) + 8),
+  };
 }
 
 /**

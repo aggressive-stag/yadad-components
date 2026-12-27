@@ -79,6 +79,7 @@ Only as many labels are drawn as fit at the width they really have: the chart me
 - When the first and last label cannot fit side by side, only the last is drawn: the newest bucket of a date series.
 - A label wider than the whole chart is cut with an ellipsis.
 - Resizing the chart, or changing the label font or size, thins them again.
+- Labels larger than the theme's default 14px (200% text, or a host's `--yadad-series-note-size`) get wider margins, so no axis number is clipped and no x label touches one. The chart grows taller by the same amount; the plot keeps its height.
 
 This is visual only: the table and each mark's name and tooltip keep every group's full label.
 

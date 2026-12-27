@@ -11,7 +11,7 @@ import {
   MARGIN,
   PHONE_TICKS,
   TARGET_TICKS,
-  leftMargin,
+  chartMargins,
   measureFitsData,
   niceRange,
   niceTicks,
@@ -114,7 +114,7 @@ export function Series({
   const W = containerW > 0 ? Math.round(containerW) : CHART_FALLBACK_WIDTH;
   const markPart = isLine ? "point-group" : "bar-group";
   const labelPart = isLine ? "x-label" : "bar-label";
-  const widths = useLabelWidths(svgRef, groups.map((g) => g.label), markPart, labelPart, chartReady, W);
+  const { widths, fontSize } = useLabelWidths(svgRef, groups.map((g) => g.label), markPart, labelPart, chartReady, W);
 
   if (error !== undefined) {
     // A failed read is content, not decoration: it must be readable.
@@ -156,9 +156,11 @@ export function Series({
   })();
   const { ticks, low, top } = axis;
   const step = ticks.length > 1 ? (ticks[1] ?? 1) - (ticks[0] ?? 0) : 1;
-  const left = leftMargin(ticks.map((t) => tickText(t, step)));
+  const margin = chartMargins(fontSize, ticks.map((t) => tickText(t, step)));
+  const left = margin.left;
   const plotW = Math.max(10, W - left - MARGIN.right);
-  const baseY = MARGIN.top + plotH;
+  const height = margin.top + plotH + margin.bottom;
+  const baseY = margin.top + plotH;
   const yFor = (v: number): number => baseY - ((v - low) / (top - low)) * plotH;
   // Where zero is: the bottom of the plot, unless the axis goes below it. Bars and gap dashes stand here.
   const zeroY = low < 0 && top >= 0 ? yFor(0) : baseY;
@@ -235,7 +237,7 @@ export function Series({
     const l = labelAt.get(i);
     return (
       l && (
-        <text data-part={labelPart} x={l.x} y={CHART_HEIGHT - 10} textAnchor="middle">
+        <text data-part={labelPart} x={l.x} y={height - 10} textAnchor="middle">
           {l.text}
         </text>
       )
@@ -270,7 +272,7 @@ export function Series({
                 data-part="chart-svg"
                 role="img"
                 aria-label={label}
-                viewBox={`0 0 ${W} ${CHART_HEIGHT}`}
+                viewBox={`0 0 ${W} ${height}`}
                 preserveAspectRatio="xMinYMin meet"
               >
                 <g data-part="axis">
@@ -318,7 +320,7 @@ export function Series({
                         onKeyDown={onMarkKeyDown(i)}
                       >
                         <title>{`${g.label}: ${g.text}`}</title>
-                        <rect data-part="point-hit" x={cx - hitW / 2} y={MARGIN.top} width={hitW} height={plotH} fill="transparent" />
+                        <rect data-part="point-hit" x={cx - hitW / 2} y={margin.top} width={hitW} height={plotH} fill="transparent" />
                         <circle data-part="dot" data-active={active === i || undefined} cx={cx} cy={yFor(g.value)} r={4} />
                       </g>
                     );
@@ -349,7 +351,7 @@ export function Series({
                 {isLine && (
                   <g data-part="x-labels" aria-hidden="true">
                     {xLabels.map((l) => (
-                      <text key={groups[l.index]!.key} data-part="x-label" x={l.x} y={CHART_HEIGHT - 10} textAnchor="middle">
+                      <text key={groups[l.index]!.key} data-part="x-label" x={l.x} y={height - 10} textAnchor="middle">
                         {l.text}
                       </text>
                     ))}
