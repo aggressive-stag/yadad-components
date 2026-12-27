@@ -502,7 +502,10 @@ function ColumnView({
  * call `onMove` and nothing else: the engine moves it and reverts refusals.
  * At phone widths the board shows one column at a time, with scroll snap.
  */
-export function Board({ label, groupChoices, groupField, columns, hiddenColumns, loading, notice, announcement, onGroupBy, onOpenCard, onMove, strings = {} }: BoardProps<ReactNode> & { strings?: BoardStrings }): ReactNode {
+// The props are taken apart in the body, not in the signature: a name in the signature is written into the
+// declarations, and a prop newer than a host's engine then fails that host's type check.
+export function Board(props: BoardProps<ReactNode> & { strings?: BoardStrings }): ReactNode {
+  const { label, groupChoices, groupField, columns, hiddenColumns, loading, notice, announcement, onGroupBy, onOpenCard, onMove, strings = {} } = props;
   const groupId = useId();
   // The column a finger-drag is currently over; mouse drags keep their own state per column.
   const [touchOver, setTouchOver] = useState<string | undefined>(undefined);

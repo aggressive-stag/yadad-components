@@ -788,26 +788,29 @@ function Navigator({
  * full ARIA grid keyboard pattern land in v1 as these cards progress; the
  * data-part hooks below are already in place for them.
  */
-export function Calendar({
-  label,
-  title,
-  mode,
-  modes,
-  weekdays,
-  days,
-  legend,
-  loading,
-  notice,
-  announcement,
-  onModeChange,
-  onPrevious,
-  onNext,
-  onToday,
-  onOpenEntry,
-  onMove,
-  listStart,
-  strings = {},
-}: CalendarProps<ReactNode> & { strings?: CalendarStrings }): ReactNode {
+// The props are taken apart in the body, not in the signature: a name in the signature is written into the
+// declarations, and a prop newer than a host's engine then fails that host's type check.
+export function Calendar(props: CalendarProps<ReactNode> & { strings?: CalendarStrings }): ReactNode {
+  const {
+    label,
+    title,
+    mode,
+    modes,
+    weekdays,
+    days,
+    legend,
+    loading,
+    notice,
+    announcement,
+    onModeChange,
+    onPrevious,
+    onNext,
+    onToday,
+    onOpenEntry,
+    onMove,
+    listStart,
+    strings = {},
+  } = props;
   const base = useId();
   const titleId = `${base}-title`;
   const noun = nounFor(mode, strings);
