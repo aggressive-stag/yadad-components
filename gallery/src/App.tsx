@@ -1670,16 +1670,21 @@ function HeroStates(): ReactNode {
           + 4 × 290px columns (18rem + 1px borders) + 3 × 12px gaps + 8px. The
           hero shrinks with the viewport so the page never scrolls sideways. */}
       <div id="hero-page" style={{ display: "grid", gap: "1rem", inlineSize: "100%", maxInlineSize: "1212px" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(340px, 420px) minmax(0, 1fr)", gap: "1rem", alignItems: "start" }}>
-          <Panel title="Session">
-            <div style={{ display: "grid", gap: "0.75rem" }}>
-              <Field type="text" value="Ada" idPrefix="g-hero-text" />
-              <Field type="number" value={102.5} idPrefix="g-hero-number" />
-              <Field type="boolean" value={true} idPrefix="g-hero-boolean" />
-              <Button label="Save" type="button" variant="primary" disabled={false} onPress={() => {}} />
-            </div>
-          </Panel>
-          <div style={{ display: "grid", gap: "0.5rem" }}>
+        {/* Two columns where there is room for both, else one under the other:
+            a fixed first track left the table a few pixels wide on a phone and
+            pushed the page sideways. */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem", alignItems: "flex-start" }}>
+          <div style={{ flex: "1 1 min(420px, 100%)", minInlineSize: 0, maxInlineSize: "420px" }}>
+            <Panel title="Session">
+              <div style={{ display: "grid", gap: "0.75rem" }}>
+                <Field type="text" value="Ada" idPrefix="g-hero-text" />
+                <Field type="number" value={102.5} idPrefix="g-hero-number" />
+                <Field type="boolean" value={true} idPrefix="g-hero-boolean" />
+                <Button label="Save" type="button" variant="primary" disabled={false} onPress={() => {}} />
+              </div>
+            </Panel>
+          </div>
+          <div style={{ flex: "999 1 min(340px, 100%)", minInlineSize: 0, display: "grid", gap: "0.5rem" }}>
             <Count label="Working sets" value={4} />
             <Table
               caption="Sets"
