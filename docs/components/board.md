@@ -66,6 +66,10 @@ The same board in a 390px viewport: one column at a time with snap scrolling.
 
 Cards are ordinary content: Tab reaches each card's button, then "Move to…" and its actions. "Move to…" opens a list of the columns, which is the way to move a card without dragging it. Escape closes an open panel and returns to its button.
 
+## Opening
+
+With `onOpenCard` each card is a button (`data-part="card-open"`), named by its `label`, or by `openLabel` when the row action has a fixed label (core 0.23.0); the `label` then describes it. A card with `openable: false` has nothing to open: it is plain content (`data-part="card-static"`), and its checkbox, move control and actions work as on any other.
+
 ## Theming
 
 - `--yadad-board-font-family` — font stack; default: token `--yadad-font-family` (base font stack)

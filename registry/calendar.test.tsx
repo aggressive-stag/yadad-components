@@ -1164,3 +1164,50 @@ describe("Earlier (N) fold (card 33b)", () => {
     expect(document.activeElement).toBe(earlierCell);
   });
 });
+
+describe("entries and their open control (RFC 0013 item 2)", () => {
+  type Over = { openable?: false; openLabel?: string };
+  const draw = (over: Over) => {
+    const onOpenEntry = vi.fn();
+    const entry = { id: "e1", label: "Bench press, 5x5, Strength", content: <span>Bench press</span>, movable: true, pending: false, done: { checked: false, disabled: false, toggle: vi.fn() }, ...over };
+    const days = [{ date: CALENDAR_TODAY, dayOfMonth: 16, weekday: 5, label: "Friday 16 October 2026", inMonth: true, isToday: true, entries: [entry] }];
+    const { container } = render(
+      <Calendar label="Training" title="October 2026" mode="week" modes={[{ mode: "week", label: "Week" }]} weekdays={calendarWeekdays} days={days} legend={[]} loading={false}
+        onModeChange={() => {}} onPrevious={() => {}} onNext={() => {}} onToday={() => {}} onOpenEntry={onOpenEntry} onMove={() => {}} />,
+    );
+    const q = (sel: string) => container.querySelector<HTMLElement>(`[data-part="entry"] ${sel}`);
+    return { entry, onOpenEntry, q, container };
+  };
+
+  it("names the control with the label when there is no openLabel", () => {
+    const { q } = draw({});
+    expect(q('[data-part="entry-open"]')?.getAttribute("aria-label")).toBe("Bench press, 5x5, Strength");
+    expect(q('[data-part="entry-open"]')?.hasAttribute("aria-describedby")).toBe(false);
+    expect(q('[data-part="entry-description"]')).toBeNull();
+  });
+
+  it("names it openLabel, keeps the details as its description, and leaves the other controls named by the label", () => {
+    const { q, onOpenEntry } = draw({ openLabel: "Log sets — Bench press" });
+    const open = q('[data-part="entry-open"]')!;
+    expect(open.getAttribute("aria-label")).toBe("Log sets — Bench press");
+    expect(document.getElementById(open.getAttribute("aria-describedby")!)?.textContent).toBe("Bench press, 5x5, Strength");
+    expect(q('[data-part="done-input"]')?.getAttribute("aria-label")).toBe("Done: Bench press, 5x5, Strength");
+    fireEvent.click(open);
+    expect(onOpenEntry).toHaveBeenCalledWith("e1");
+  });
+
+  it("draws no control for openable false, and the checkbox and move control still work", () => {
+    const { q, entry, onOpenEntry, container } = draw({ openable: false });
+    expect(q('[data-part="entry-open"]')).toBeNull();
+    const still = q('[data-part="entry-static"]')!;
+    expect(still.textContent).toContain("Bench press");
+    fireEvent.click(still);
+    expect(onOpenEntry).not.toHaveBeenCalled();
+    expect(still.tabIndex).toBe(-1);
+    expect(container.querySelector<HTMLElement>('[data-part="entry"]')!.hasAttribute("tabindex")).toBe(false);
+    fireEvent.click(q('[data-part="done-input"]')!);
+    expect(entry.done.toggle).toHaveBeenCalledTimes(1);
+    fireEvent.click(q('[data-part="move-trigger"]')!);
+    expect(q('[data-part="move-input"]')).not.toBeNull();
+  });
+});

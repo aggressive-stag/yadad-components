@@ -75,6 +75,10 @@ One day is in the Tab order at a time; Tab goes on from it to its own entries.
 
 Previous, Today and Next keep the focus, so a period further away is several presses of one button. "Move to day…" is the way to move an entry without dragging it.
 
+## Opening
+
+With `onOpenEntry` each entry is a button (`data-part="entry-open"`), named by its `label`, or by `openLabel` when the row action has a fixed label (core 0.23.0); the `label` then describes it. A entry with `openable: false` has nothing to open: it is plain content (`data-part="entry-static"`), and its checkbox, move control and actions work as on any other.
+
 ## Theming
 
 - `--yadad-calendar-font-family` — font stack; default: token `--yadad-font-family` (base font stack)

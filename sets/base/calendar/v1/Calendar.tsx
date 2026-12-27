@@ -238,6 +238,14 @@ function DoneToggle({ entry, strings }: { entry: CalendarEntry<ReactNode>; strin
   );
 }
 
+/** Core 0.23.0's (RFC 0013 item 2); spelled out here so that the set still type-checks against an older core. */
+interface Openable {
+  /** `false`: this entry has nothing to open. */
+  readonly openable?: false;
+  /** The open control's name where it differs from `label`. */
+  readonly openLabel?: string;
+}
+
 /** The entry id's own drag type, so text or a link dragged in from elsewhere is not taken for an entry. */
 const DRAG_TYPE = "application/x-yadad-calendar-entry";
 
@@ -255,7 +263,7 @@ function EntryView({
   onTouchOver,
   strings,
 }: {
-  entry: CalendarEntry<ReactNode>;
+  entry: CalendarEntry<ReactNode> & Openable;
   day: string;
   onOpenEntry?: (id: string) => void;
   onMove?: (id: string, date: string) => void;
@@ -263,6 +271,10 @@ function EntryView({
   strings: CalendarStrings;
 }): ReactNode {
   const draggable = entry.movable && !!onMove;
+  const open = entry.openable === false ? undefined : onOpenEntry;
+  // An `openLabel` replaces the name that held the details and the colour text, so they become the description.
+  const descriptionId = useId();
+  const describedBy = open && entry.openLabel !== undefined ? descriptionId : undefined;
   // Touch pointers can't start an HTML5 drag, so a long-press lifts the entry and a finger drag moves it (card 16d).
   // The drop calls the same `onMove` as the mouse drop; the entry's own day is not a target. The agenda layout
   // stacks days vertically, so the page scrolls near the top and bottom edges.
@@ -310,13 +322,14 @@ function EntryView({
           : undefined
       }
     >
-      {onOpenEntry ? (
-        <button type="button" data-part="entry-open" aria-label={entry.label} onClick={() => onOpenEntry(entry.id)}>
+      {open ? (
+        <button type="button" data-part="entry-open" aria-label={entry.openLabel ?? entry.label} aria-describedby={describedBy} onClick={() => open(entry.id)}>
           {content}
         </button>
       ) : (
         <span data-part="entry-static">{content}</span>
       )}
+      {describedBy ? <span id={describedBy} data-part="entry-description" hidden>{entry.label}</span> : null}
       <DoneToggle entry={entry} strings={strings} />
       {entry.movable && onMove ? <MoveControl entry={entry} day={day} onMove={onMove} strings={strings} /> : null}
       <EntryActions entry={entry} strings={strings} />

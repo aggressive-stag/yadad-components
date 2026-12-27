@@ -496,3 +496,41 @@ describe("board touch drag", () => {
     expect(e.defaultPrevented).toBe(true);
   });
 });
+
+describe("cards and their open control (RFC 0013 item 2)", () => {
+  type Over = { openable?: false; openLabel?: string };
+  const make = (id: string, movable: boolean, over: Over = {}) => ({ id, label: `${id}, details`, content: id, movable, pending: false, ...over });
+  const draw = (cards: readonly BoardCard<ReactNode>[], onMove?: () => void) => {
+    const onOpenCard = vi.fn();
+    const { container } = render(<Board label="Tasks" groupChoices={[{ field: "s", label: "S" }]} groupField="s" columns={[col("a", [...cards]), col("b", [])]} loading={false} onGroupBy={() => {}} onOpenCard={onOpenCard} {...(onMove ? { onMove } : {})} />);
+    const q = (sel: string) => container.querySelector<HTMLElement>(sel);
+    return { onOpenCard, q, container };
+  };
+
+  it("names the control openLabel and keeps the details as its description", () => {
+    const { q } = draw([make("r1", false, { openLabel: "Log sets — r1" })]);
+    const open = q('[data-part="card-open"]')!;
+    expect(open.getAttribute("aria-label")).toBe("Log sets — r1");
+    expect(document.getElementById(open.getAttribute("aria-describedby")!)?.textContent).toBe("r1, details");
+  });
+
+  it("draws no control for openable false, only on that card, and it can still be moved", () => {
+    const { q, onOpenCard } = draw([make("r1", true, { openable: false }), make("r2", true)], () => {});
+    expect(q('[data-card-id="r1"] [data-part="card-open"]')).toBeNull();
+    expect(q('[data-card-id="r2"] [data-part="card-open"]')).not.toBeNull();
+    fireEvent.click(q('[data-card-id="r1"] [data-part="card-static"]')!);
+    expect(onOpenCard).not.toHaveBeenCalled();
+    expect(q('[data-card-id="r1"]')!.hasAttribute("tabindex")).toBe(false);
+    expect(q('[data-card-id="r1"] [data-part="move-trigger"]')).not.toBeNull();
+  });
+
+  it("keeps a column whose cards have nothing to focus reachable by keyboard, so it can be scrolled", () => {
+    const { container } = draw([make("r1", false, { openable: false })]);
+    const [stuck, empty] = [...container.querySelectorAll('[data-part="cards"]')];
+    expect(stuck?.getAttribute("tabindex")).toBe("0");
+    expect(empty?.hasAttribute("tabindex")).toBe(false);
+    cleanup();
+    const some = draw([make("r1", false, { openable: false }), make("r2", false)]);
+    expect(some.q('[data-part="cards"]')!.hasAttribute("tabindex")).toBe(false);
+  });
+});

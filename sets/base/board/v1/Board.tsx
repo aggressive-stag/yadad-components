@@ -253,9 +253,17 @@ function columnRail(source: HTMLElement): HTMLElement | null {
   return source.closest<HTMLElement>('[data-part="columns"]');
 }
 
+/** Core 0.23.0's (RFC 0013 item 2); spelled out here so that the set still type-checks against an older core. */
+interface Openable {
+  /** `false`: this card has nothing to open. */
+  readonly openable?: false;
+  /** The open control's name where it differs from `label`. */
+  readonly openLabel?: string;
+}
+
 /**
  * One card. A card with `onOpenCard` is a button (click or Enter opens it);
- * without it the card is plain content. A movable card is a drag source and
+ * without it, or with `openable: false`, the card is plain content. A movable card is a drag source and
  * also gets the "Move to…" control. Neither exists without `onMove`.
  */
 function CardView({
@@ -270,7 +278,7 @@ function CardView({
   onDragging,
   strings,
 }: {
-  card: BoardCard<ReactNode>;
+  card: BoardCard<ReactNode> & Openable;
   columnId: string;
   columns: readonly BoardColumn<ReactNode>[];
   hiddenColumns?: readonly BoardColumn<ReactNode>[];
@@ -284,6 +292,10 @@ function CardView({
   const [dragging, setDragging] = useState(false);
   // Only a card the renderer lets move is a drag source: no `onMove` or `movable: false` means no drag at all.
   const canMove = onMove !== undefined && card.movable;
+  const open = card.openable === false ? undefined : onOpenCard;
+  // An `openLabel` replaces the name that held the field values, so they become the description.
+  const descriptionId = useId();
+  const describedBy = open && card.openLabel !== undefined ? descriptionId : undefined;
   // Touch pointers can't start an HTML5 drag, so a long-press lifts the card and a finger drag moves it (card 16c).
   // The drop calls the same `onMove` as the mouse drop; the card's own column and locked columns are not targets.
   const touchPointer = useRef(false);
@@ -330,8 +342,8 @@ function CardView({
           }
         : {})}
     >
-      {onOpenCard ? (
-        <button type="button" data-part="card-open" aria-label={card.label} onClick={() => onOpenCard(card.id)}>
+      {open ? (
+        <button type="button" data-part="card-open" aria-label={card.openLabel ?? card.label} aria-describedby={describedBy} onClick={() => open(card.id)}>
           <span data-part="card-content">{card.content}</span>
         </button>
       ) : (
@@ -339,6 +351,7 @@ function CardView({
           <span data-part="card-content">{card.content}</span>
         </span>
       )}
+      {describedBy ? <span id={describedBy} data-part="card-description" hidden>{card.label}</span> : null}
       <DoneToggle card={card} strings={strings} />
       {canMove ? <MoveControl card={card} columnId={columnId} columns={columns} {...(hiddenColumns ? { hiddenColumns } : {})} onMove={onMove} onMoved={onMoved} strings={strings} /> : null}
       <CardActions card={card} strings={strings} />
@@ -382,6 +395,11 @@ function ColumnView({
   strings: BoardStrings;
 }): ReactNode {
   const headingId = useId();
+  // `scrollFocusable` is the whole board's; a column can also be left without a single control by `openable: false`.
+  const nothingToFocus =
+    onMove === undefined &&
+    column.cards.length > 0 &&
+    column.cards.every((c: BoardCard<ReactNode> & Openable) => c.openable === false && !c.done && !c.actions?.length);
   const [over, setOver] = useState(false);
   // A drop target only when the renderer gave us `onMove` and the column accepts drops. The component never moves the card itself.
   const dropTarget = onMove !== undefined && column.droppable;
@@ -431,7 +449,7 @@ function ColumnView({
         )}
       </h3>
       {slim ? null : (
-      <ul data-part="cards" aria-labelledby={headingId} {...(scrollFocusable ? { tabIndex: 0 } : {})}>
+      <ul data-part="cards" aria-labelledby={headingId} {...(scrollFocusable || nothingToFocus ? { tabIndex: 0 } : {})}>
         {column.cards.length === 0 && loading ? (
           // Loading holds the shape (card 15e): bars where the cards will
           // land, sized like a real card, plus the text alternative the bars
