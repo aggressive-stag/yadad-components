@@ -30,6 +30,8 @@ import {
   referenceOptions,
   requiredError,
   seriesMonthLine,
+  seriesNumbered,
+  seriesShortWeeks,
   seriesSingleGroup,
   seriesWeekGroups,
   seriesWeekLine,
@@ -1374,6 +1376,14 @@ const LAYOUT_ANCHORS = [
   "series-partial",
   "series-bar",
   "series-bar-many",
+  "series-bar-weekly",
+  "series-line-weekly",
+  "series-bar-weekly-phone",
+  "series-line-weekly-phone",
+  "series-bar-weekly-two",
+  "series-line-weekly-max",
+  "series-bar-numbered",
+  "series-bar-weekly-narrow",
   "series-bar-wide-range",
   "series-bar-loading",
   "series-bar-phone",
@@ -1923,6 +1933,54 @@ export default function App(): ReactNode {
             "series-bar-many",
             "sixty groups: bars crowd and the x labels thin out",
             <Series label="Sets per week" display="bar" groups={seriesWeekGroups(60)} skipped={0} loading={false} measureLabel="Sum of sets" aggregation="sum" />,
+          )}
+          {state(
+            "series-bar-weekly",
+            "twelve weekly labels, too wide for every bar: every few are drawn, the first and last always",
+            <Series label="Sets per week" display="bar" groups={seriesShortWeeks(12)} skipped={0} loading={false} measureLabel="Sum of sets" aggregation="sum" />,
+          )}
+          {state(
+            "series-line-weekly",
+            "the same weekly labels under a line",
+            <Series label="Sets per week" display="line" groups={seriesShortWeeks(12)} skipped={0} loading={false} measureLabel="Sum of sets" aggregation="sum" />,
+          )}
+          {state(
+            "series-bar-weekly-phone",
+            "phone frame: weekly labels thin further",
+            <div className="phone-frame">
+              <Series label="Sets per week" display="bar" groups={seriesShortWeeks(12)} skipped={0} loading={false} measureLabel="Sum of sets" aggregation="sum" />
+            </div>,
+          )}
+          {state(
+            "series-line-weekly-phone",
+            "phone frame: weekly labels under a line",
+            <div className="phone-frame">
+              <Series label="Sets per week" display="line" groups={seriesShortWeeks(12)} skipped={0} loading={false} measureLabel="Sum of sets" aggregation="sum" />
+            </div>,
+          )}
+          {state(
+            "series-bar-weekly-two",
+            "two weeks: both labels, clear of each other",
+            <Series label="Sets per week" display="bar" groups={seriesShortWeeks(2)} skipped={0} loading={false} measureLabel="Sum of sets" aggregation="sum" />,
+          )}
+          {state(
+            "series-line-weekly-max",
+            "two hundred weeks, the most the engine sends",
+            <Series label="Sets per week" display="line" groups={seriesShortWeeks(200)} skipped={0} loading={false} measureLabel="Sum of sets" aggregation="sum" />,
+          )}
+          {state(
+            "series-bar-numbered",
+            "short labels that fit are all drawn",
+            <div className="phone-frame">
+              <Series label="Sets per week" display="bar" groups={seriesNumbered(12)} skipped={0} loading={false} measureLabel="Sum of sets" aggregation="sum" />
+            </div>,
+          )}
+          {state(
+            "series-bar-weekly-narrow",
+            "too narrow for two labels: only the last is drawn",
+            <div style={{ inlineSize: "11rem", maxInlineSize: "100%" }}>
+              <Series label="Sets per week" display="bar" groups={seriesShortWeeks(12)} skipped={0} loading={false} measureLabel="Sum of sets" aggregation="sum" />
+            </div>,
           )}
           {state(
             "series-bar-wide-range",

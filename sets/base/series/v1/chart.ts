@@ -13,8 +13,12 @@ export const CHART_HEIGHT = 260;
 export const MARGIN = { top: 10, right: 8, bottom: 30, left: 36 };
 /** Width assumed before the container has been measured (SSR/jsdom). */
 export const CHART_FALLBACK_WIDTH = 640;
-/** Minimum px a horizontal group label may claim before labels thin out. */
-export const MIN_LABEL_PX = 48;
+/** Clear space kept between two neighbouring x labels. */
+export const LABEL_GAP_PX = 8;
+/** One character of an x label where nothing can measure text (SSR, jsdom), a little generous. */
+export const LABEL_CHAR_PX = 7.5;
+/** Kept free at each side of the chart, so a label at the edge is not shaved. */
+const LABEL_INSET_PX = 1;
 /** Measured width below which the chart switches to the phone shape. */
 export const CHART_PHONE_WIDTH = 420;
 export const TARGET_TICKS = 5;
@@ -63,10 +67,58 @@ export function niceRange(
   return { ticks, low, top };
 }
 
-/** How many groups share one drawn x label: 1 while they fit, else thinned. */
-export function labelEveryFor(count: number, plotWidth: number): number {
-  const fit = Math.max(1, Math.floor(plotWidth / MIN_LABEL_PX));
-  return Math.max(1, Math.ceil(count / fit));
+export interface XLabel {
+  /** The group this label belongs to. */
+  readonly index: number;
+  /** Where its middle is drawn: the group's own centre, moved in if the text would leave the chart. */
+  readonly x: number;
+  /** The group label; cut with an ellipsis only when it is wider than the whole chart. */
+  readonly text: string;
+}
+
+/**
+ * Which x labels are drawn, from the width each one really needs. The step is
+ * the smallest k for which the first label, every k-th one after it and the
+ * last never come closer than `LABEL_GAP_PX`; a k-th label less than a step
+ * before the last is left out, so the last one is always there. When not even
+ * the first and the last fit side by side, only the last is drawn (the newest
+ * bucket of a date series).
+ */
+export function placeXLabels(
+  labels: readonly string[],
+  widths: readonly number[],
+  centres: readonly number[],
+  chartWidth: number,
+): XLabel[] {
+  const n = labels.length;
+  if (n === 0) return [];
+  const room = chartWidth - 2 * LABEL_INSET_PX;
+  const place = (index: number): XLabel & { half: number } => {
+    let text = labels[index] ?? "";
+    let width = widths[index] ?? 0;
+    if (width > room) {
+      const chars = Array.from(text);
+      // Two characters short of the proportional cut: the ellipsis, and glyphs wider than average.
+      text = `${chars.slice(0, Math.max(1, Math.floor((chars.length * room) / width) - 2)).join("").trimEnd()}…`;
+      width = room;
+    }
+    const half = width / 2;
+    const x = Math.min(Math.max(centres[index] ?? 0, LABEL_INSET_PX + half), chartWidth - LABEL_INSET_PX - half);
+    return { index, x, text, half };
+  };
+  const strip = ({ index, x, text }: XLabel): XLabel => ({ index, x, text });
+  for (let step = 1; step < n; step++) {
+    const indexes: number[] = [];
+    for (let i = 0; i === 0 || n - 1 - i >= step; i += step) indexes.push(i);
+    indexes.push(n - 1);
+    const placed = indexes.map(place);
+    const clear = placed.every((l, j) => {
+      const before = placed[j - 1];
+      return before === undefined || l.x - l.half - (before.x + before.half) >= LABEL_GAP_PX;
+    });
+    if (clear) return placed.map(strip);
+  }
+  return [strip(place(n - 1))];
 }
 
 /** Tick text from the tick value and the step size (chart chrome, not data). */

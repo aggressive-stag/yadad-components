@@ -11,13 +11,14 @@ import {
   MARGIN,
   PHONE_TICKS,
   TARGET_TICKS,
-  labelEveryFor,
   leftMargin,
   measureFitsData,
   niceRange,
   niceTicks,
+  placeXLabels,
   tickText,
 } from "./chart.js";
+import { useLabelWidths } from "./use-label-widths.js";
 
 /**
  * Every word a series widget shows, overridable per host (15a's pattern):
@@ -106,6 +107,15 @@ export function Series({
     return () => ro.disconnect();
   }, [display, loading, groups.length]);
 
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const isLine = display === "line";
+  const isChart = display === "bar" || isLine;
+  const chartReady = isChart && !loading && error === undefined && groups.length > 0;
+  const W = containerW > 0 ? Math.round(containerW) : CHART_FALLBACK_WIDTH;
+  const markPart = isLine ? "point-group" : "bar-group";
+  const labelPart = isLine ? "x-label" : "bar-label";
+  const widths = useLabelWidths(svgRef, groups.map((g) => g.label), markPart, labelPart, chartReady, W);
+
   if (error !== undefined) {
     // A failed read is content, not decoration: it must be readable.
     return (
@@ -119,10 +129,6 @@ export function Series({
   }
 
   const isBar = display === "bar";
-  const isLine = display === "line";
-  const isChart = isBar || isLine;
-  const chartReady = isChart && !loading && groups.length > 0;
-  const W = containerW > 0 ? Math.round(containerW) : CHART_FALLBACK_WIDTH;
   const plotH = CHART_HEIGHT - MARGIN.top - MARGIN.bottom;
   const phone = W < CHART_PHONE_WIDTH;
   const targetTicks = phone ? PHONE_TICKS : TARGET_TICKS;
@@ -152,7 +158,6 @@ export function Series({
   const step = ticks.length > 1 ? (ticks[1] ?? 1) - (ticks[0] ?? 0) : 1;
   const left = leftMargin(ticks.map((t) => tickText(t, step)));
   const plotW = Math.max(10, W - left - MARGIN.right);
-  const labelEvery = chartReady ? labelEveryFor(groups.length, plotW) : 1;
   const baseY = MARGIN.top + plotH;
   const yFor = (v: number): number => baseY - ((v - low) / (top - low)) * plotH;
   // Where zero is: the bottom of the plot, unless the axis goes below it. Bars and gap dashes stand here.
@@ -215,19 +220,32 @@ export function Series({
     return segs.join(" ");
   })();
 
-  const markPart = isLine ? "point-group" : "bar-group";
-  const labelPart = isLine ? "x-label" : "bar-label";
-  // Labels live in their own non-interactive layer, not inside the marks:
-  // a wide group label inside a focusable <g> makes that group's hit box
+  // Which labels are drawn, and where (chart.ts). Thinning is paint only:
+  // the table and the mark names keep every group's full label.
+  const xLabels = chartReady
+    ? placeXLabels(
+        groups.map((g) => g.label),
+        widths,
+        groups.map((_, i) => cxFor(i)),
+        W,
+      )
+    : [];
+  const labelAt = new Map(xLabels.map((l) => [l.index, l]));
+  const barLabel = (i: number): ReactNode => {
+    const l = labelAt.get(i);
+    return (
+      l && (
+        <text data-part={labelPart} x={l.x} y={CHART_HEIGHT - 10} textAnchor="middle">
+          {l.text}
+        </text>
+      )
+    );
+  };
+  // The line's labels live in their own non-interactive layer, not inside the
+  // marks: a wide label inside a focusable <g> makes that group's hit box
   // swallow its neighbours' hover targets (found by the 17c browser check —
   // see the Report). The label text is decoration for AT; the table and the
   // mark names carry the words.
-  const xLabels: { key: string; cx: number; text: string }[] = [];
-  if (chartReady) {
-    groups.forEach((g, i) => {
-      if (i % labelEvery === 0) xLabels.push({ key: g.key, cx: cxFor(i), text: g.label });
-    });
-  }
   // A line point's hit area: the dot alone is too small a target and the
   // <g> has no box of its own — one transparent rect per point, exactly its
   // slot, tiling the plot so no neighbour can overlap it.
@@ -248,6 +266,7 @@ export function Series({
           ) : groups.length > 0 ? (
             <>
               <svg
+                ref={svgRef}
                 data-part="chart-svg"
                 role="img"
                 aria-label={label}
@@ -268,7 +287,6 @@ export function Series({
                 {isLine && linePath !== "" && <path data-part="line" d={linePath} />}
                 {groups.map((g, i) => {
                   const cx = cxFor(i);
-                  const showLabel = i % labelEvery === 0;
                   if (g.value === undefined) {
                     // A gap is a gap, never a zero: no bar, no dot, no line
                     // through it — just the small dash at the baseline.
@@ -278,6 +296,7 @@ export function Series({
                         <text data-part="gap-dash" x={cx} y={zeroY - 4} textAnchor="middle">
                           –
                         </text>
+                        {isBar && barLabel(i)}
                       </g>
                     );
                   }
@@ -323,18 +342,14 @@ export function Series({
                     >
                       <title>{`${g.label}: ${g.text}`}</title>
                       <rect data-part="bar" data-active={active === i || undefined} x={cx - barW / 2} y={g.value < 0 ? zeroY : zeroY - h} width={barW} height={h} rx={2} />
-                      {showLabel && (
-                        <text data-part={labelPart} x={cx} y={CHART_HEIGHT - 10} textAnchor="middle">
-                          {g.label}
-                        </text>
-                      )}
+                      {barLabel(i)}
                     </g>
                   );
                 })}
                 {isLine && (
                   <g data-part="x-labels" aria-hidden="true">
                     {xLabels.map((l) => (
-                      <text key={l.key} data-part="x-label" x={l.cx} y={CHART_HEIGHT - 10} textAnchor="middle">
+                      <text key={groups[l.index]!.key} data-part="x-label" x={l.x} y={CHART_HEIGHT - 10} textAnchor="middle">
                         {l.text}
                       </text>
                     ))}

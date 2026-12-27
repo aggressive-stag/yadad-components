@@ -253,6 +253,24 @@ export function seriesWeekGroups(count = 12): SeriesGroupProps[] {
 }
 
 /**
+ * Weekly groups labelled the way a date series reads in a US locale
+ * ("Week of 8/17/26"): far wider than a number, so the x labels have to thin.
+ */
+export function seriesShortWeeks(count = 12): SeriesGroupProps[] {
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 7, 17 + i * 7)); // Mondays from 2026-08-17
+    const label = `Week of ${d.getUTCMonth() + 1}/${d.getUTCDate()}/${d.getUTCFullYear() % 100}`;
+    const value = 8 + ((i * 17) % 23);
+    return { key: `w${i}`, label, value, text: String(value) };
+  });
+}
+
+/** Month numbers: labels so short that a dozen fit even on a phone. */
+export function seriesNumbered(count = 12): SeriesGroupProps[] {
+  return Array.from({ length: count }, (_, i) => ({ key: `n${i}`, label: String(i + 1), value: (i % 5) + 1, text: String((i % 5) + 1) }));
+}
+
+/**
  * The same twelve weeks as an avg-of-weight measure (card 17c): values with
  * decimals so the line's fitted axis (min/max/avg) is visible next to the
  * bar/sum zero-anchored one, gaps kept (i % 4 === 3) so the line must break.

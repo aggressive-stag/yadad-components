@@ -11,8 +11,8 @@
 import type { SeriesGroupProps } from "@yadad/core";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import axe from "axe-core";
-import { afterEach, describe, expect, it } from "vitest";
-import { labelEveryFor, measureFitsData, niceRange, niceTicks } from "./chart.js";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { measureFitsData, niceRange, niceTicks, placeXLabels } from "./chart.js";
 import { Series } from "./Series.js";
 
 afterEach(cleanup);
@@ -226,14 +226,17 @@ describe("series bar chart (card 17b)", () => {
     expect(tip?.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("labels thin out when the groups would collide (≈48px minimum per label)", () => {
-    expect(labelEveryFor(10, 640)).toBe(1);
-    expect(labelEveryFor(60, 640)).toBe(5); // 13 slots fit, 60 need 5×
-    expect(labelEveryFor(1, 10)).toBe(1);
+  it("labels thin out when the groups would collide, by one step, keeping both ends", () => {
+    const labels = Array.from({ length: 12 }, (_, i) => `L${i}`);
+    const centres = labels.map((_, i) => 25 + i * 50);
+    const drawn = (width: number) => placeXLabels(labels, labels.map(() => width), centres, 600).map((l) => l.index);
+    expect(drawn(40)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(drawn(60)).toEqual([0, 2, 4, 6, 8, 11]); // 10 is under a step before the last
+    expect(drawn(100)).toEqual([0, 3, 6, 11]);
     const { container } = render(<Series {...base} display="bar" groups={manyGroups} skipped={0} />);
-    const labels = container.querySelectorAll('[data-part="bar"] ~ [data-part="bar-label"], [data-part="bar-group"] [data-part="bar-label"]');
-    expect(labels.length).toBeLessThan(manyGroups.length); // thinned at the fallback width
-    expect(labels.length).toBeGreaterThan(0);
+    const drawnLabels = container.querySelectorAll('[data-part="bar-label"]');
+    expect(drawnLabels.length).toBeLessThan(manyGroups.length); // thinned at the fallback width
+    expect(drawnLabels.length).toBeGreaterThan(0);
   });
 
   it("niceTicks walks 1/2/5 × 10ⁿ and always starts at 0", () => {
@@ -422,4 +425,128 @@ describe("chart helpers (shared by 17b and 17c)", () => {
     expect(measureFitsData("count", "Average of luck")).toBe(false);
     expect(measureFitsData("countDistinct", "Min per day")).toBe(false);
   });
+});
+
+// ---------------------------------------------------------------- label thinning by width
+
+/** What Chromium measures for these at the 13px label font: about 7px a character. */
+const PX_PER_CHAR = 7;
+
+/** jsdom has no text layout: stand in for the browser's measurement. */
+function stubTextLength(pxPerChar = PX_PER_CHAR): () => void {
+  const proto = SVGElement.prototype as SVGElement & { getComputedTextLength?: () => number };
+  proto.getComputedTextLength = function (this: SVGElement) {
+    return (this.textContent ?? "").length * pxPerChar;
+  };
+  return () => {
+    delete proto.getComputedTextLength;
+  };
+}
+
+const weekly = (count: number): SeriesGroupProps[] =>
+  Array.from({ length: count }, (_, i) => ({ key: `w${i}`, label: `Week of 8/${10 + (i % 20)}/26`, value: i + 1, text: String(i + 1) }));
+
+/** Each drawn label's horizontal extent in chart units, left to right. */
+function labelBoxes(container: HTMLElement, pxPerChar = PX_PER_CHAR): { text: string; from: number; to: number }[] {
+  return [...container.querySelectorAll('[data-part="bar-label"], [data-part="x-label"]')]
+    .map((t) => {
+      const text = t.textContent ?? "";
+      const x = Number(t.getAttribute("x"));
+      const half = (text.length * pxPerChar) / 2;
+      return { text, from: x - half, to: x + half };
+    })
+    .sort((a, b) => a.from - b.from);
+}
+
+/** Render the chart in a panel `width` px wide (jsdom measures 0 otherwise). */
+function renderAt(width: number, display: "bar" | "line", gs: SeriesGroupProps[]) {
+  const real = Element.prototype.getBoundingClientRect;
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    return { ...real.call(this), width };
+  };
+  try {
+    return render(<Series {...base} display={display} groups={gs} skipped={0} />);
+  } finally {
+    Element.prototype.getBoundingClientRect = real;
+  }
+}
+
+function expectReadable(container: HTMLElement, width: number): void {
+  const boxes = labelBoxes(container);
+  boxes.forEach((b, i) => {
+    expect(b.from, `${b.text} starts inside the chart`).toBeGreaterThanOrEqual(0);
+    expect(b.to, `${b.text} ends inside the chart`).toBeLessThanOrEqual(width);
+    if (i > 0) expect(b.from, `label ${i} clears label ${i - 1} at ${width}px`).toBeGreaterThan(boxes[i - 1]!.to);
+  });
+}
+
+describe("x labels are thinned by their real width", () => {
+  let restore = (): void => {};
+  beforeEach(() => {
+    restore = stubTextLength();
+  });
+  afterEach(() => restore());
+
+  for (const display of ["bar", "line"] as const) {
+    for (const width of [1180, 640, 330]) {
+      for (const count of [1, 2, 12, 200]) {
+        it(`${display}: ${count} weekly labels at ${width}px never overlap, keep both ends, stay inside`, () => {
+          const gs = weekly(count);
+          const { container } = renderAt(width, display, gs);
+          expectReadable(container, width);
+          const drawn = labelBoxes(container).map((b) => b.text);
+          expect(drawn[0]).toBe(gs[0]!.label);
+          expect(drawn[drawn.length - 1]).toBe(gs[count - 1]!.label);
+        });
+      }
+    }
+  }
+
+  it("short labels that fit are all drawn", () => {
+    const gs = Array.from({ length: 12 }, (_, i) => ({ key: `s${i}`, label: `${i + 1}`, value: 1, text: "1" }));
+    const { container } = renderAt(330, "bar", gs);
+    expect(labelBoxes(container)).toHaveLength(12);
+  });
+
+  it("a gap bucket at either end keeps its label", () => {
+    const gs = weekly(3).map((g, i) => (i === 1 ? g : { ...g, value: undefined, text: "—" }));
+    const { container } = renderAt(640, "bar", gs);
+    expect(labelBoxes(container).map((b) => b.text)).toEqual(gs.map((g) => g.label));
+  });
+
+  it("when both ends cannot fit side by side, only the last label is drawn", () => {
+    const { container } = renderAt(180, "line", weekly(12));
+    expectReadable(container, 180);
+    expect(labelBoxes(container).map((b) => b.text)).toEqual([weekly(12)[11]!.label]);
+  });
+
+  it("a label wider than the whole chart is cut with an ellipsis; the table and mark keep it whole", () => {
+    const long = "An extremely long group label that cannot possibly fit under a small chart";
+    const { container } = renderAt(200, "bar", [{ key: "a", label: long, value: 1, text: "1" }]);
+    expectReadable(container, 200);
+    expect(labelBoxes(container)[0]!.text).toMatch(/^An extre.*…$/);
+    expect(container.querySelector('[data-part="group-label"]')?.textContent).toBe(long);
+    expect(container.querySelector('[data-part="bar-group"]')?.getAttribute("aria-label")).toBe(`${long}: 1`);
+  });
+
+  it("thinning is visual only: the table and the mark names keep every full label", () => {
+    const gs = weekly(12);
+    const { container } = renderAt(330, "line", gs);
+    expect([...container.querySelectorAll('[data-part="group-label"]')].map((c) => c.textContent)).toEqual(gs.map((g) => g.label));
+    expect([...container.querySelectorAll('[data-part="point-group"]')].map((c) => c.getAttribute("aria-label"))).toEqual(gs.map((g) => `${g.label}: ${g.text}`));
+  });
+
+  it("uses the measured width, not the character count", () => {
+    restore();
+    restore = stubTextLength(14); // a host font twice as wide
+    const { container } = renderAt(640, "bar", weekly(12));
+    const boxes = labelBoxes(container, 14);
+    boxes.slice(1).forEach((b, i) => expect(b.from).toBeGreaterThan(boxes[i]!.to));
+    expect(boxes.length).toBeGreaterThan(1);
+  });
+});
+
+it("without a text measurement (SSR, jsdom) long labels are still thinned, from their length", () => {
+  const { container } = render(<Series {...base} display="bar" groups={weekly(12)} skipped={0} />);
+  expectReadable(container, 640);
 });

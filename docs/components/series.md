@@ -70,6 +70,18 @@ The bar chart inside a 390px phone container: coarser ticks, the same data.
 - The space left of the axis grows with the longest number on it, so large values are not cut off.
 - The engine sends at most 200 groups. A date series longer than that keeps the newest.
 
+## The x labels
+
+Only as many labels are drawn as fit at the width they really have: the chart measures each one as the browser paints it, host CSS included, and keeps at least 8px between neighbours. Where nothing can measure text (server rendering, jsdom) it estimates from the character count.
+
+- The first and last group always keep their label. Between them every k-th group is labelled, with k as small as fits; a k-th label closer than k groups to the last is left out.
+- A label near an edge is moved inwards rather than clipped, so it may sit off-centre from its bar or point.
+- When the first and last label cannot fit side by side, only the last is drawn: the newest bucket of a date series.
+- A label wider than the whole chart is cut with an ellipsis.
+- Resizing the chart, or changing the label font or size, thins them again.
+
+This is visual only: the table and each mark's name and tooltip keep every group's full label.
+
 ## Theming
 
 - `--yadad-series-label-size` — label font size; default: token `--yadad-font-size-sm` (small text (labels, secondary, table cells))
