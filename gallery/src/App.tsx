@@ -297,6 +297,36 @@ function FieldGroup<K extends FieldType>({ type }: { type: K }): ReactNode {
   );
 }
 
+function Framed({ id, label, children }: { id: string; label: string; children: ReactNode }): ReactNode {
+  return (
+    <FieldFrame inputId={id} errorId={`${id}-errors`} label={label} required={false} errors={[]}>
+      {children}
+    </FieldFrame>
+  );
+}
+
+/** The number field's stepper states: live (real state, try hold-to-repeat), at its bounds, no step, read-only, and in a table cell (no steppers there). */
+function NumberStates(): ReactNode {
+  const { field } = samples.number;
+  const Input = baseRegistry.fields.number.Input;
+  const [live, setLive] = useState<number | undefined>(7.5);
+  const [empty, setEmpty] = useState<number | undefined>(undefined);
+  const bounded: typeof field = { ...field, max: 10 };
+  const common = { invalid: false, onChange: () => {} } as const;
+  return (
+    <section id="group-number-steppers">
+      <h2>number: steppers</h2>
+      {state("number-steppers-live", "live: step 2.5, min 0 (hold a button to repeat; type to edit)", <Framed id="g-number-live" label={field.label}><Input inputId="g-number-live" field={field} value={live} invalid={false} onChange={setLive} /></Framed>)}
+      {state("number-steppers-empty", "live, empty: + starts from min", <Framed id="g-number-live-empty" label={field.label}><Input inputId="g-number-live-empty" field={field} value={empty} invalid={false} onChange={setEmpty} /></Framed>)}
+      {state("number-steppers-min", "at min (the - button is dimmed but keeps focus)", <Framed id="g-number-min" label={field.label}><Input inputId="g-number-min" field={field} value={0} {...common} /></Framed>)}
+      {state("number-steppers-max", "at max", <Framed id="g-number-max" label={bounded.label}><Input inputId="g-number-max" field={bounded} value={10} {...common} /></Framed>)}
+      {state("number-steppers-no-step", "no step: no buttons", <Framed id="g-number-nostep" label={{ id: "weight", type: "number", label: "Weight", unit: "kg" }.label}><Input inputId="g-number-nostep" field={{ id: "weight", type: "number", label: "Weight", unit: "kg" }} value={102.5} {...common} /></Framed>)}
+      {state("number-steppers-readonly", "read-only: no buttons", <Framed id="g-number-ro" label={{ ...field, readOnly: true }.label}><Input inputId="g-number-ro" field={{ ...field, readOnly: true }} value={102.5} {...common} /></Framed>)}
+      {state("number-steppers-cell", "in a table cell (named by its column header): no buttons", <div style={{ inlineSize: "7rem" }}><span id="g-number-col" hidden>Weight</span><Input inputId="g-number-cell" field={field} value={102.5} labelledBy="g-number-col" {...common} /></div>)}
+    </section>
+  );
+}
+
 /** The states only a reference has: options still loading, failed, empty or cut short; a value outside the options; labels that did not resolve. */
 function ReferenceStates(): ReactNode {
   const { field, value } = samples.reference;
@@ -1744,6 +1774,7 @@ export default function App(): ReactNode {
         <FieldGroup type="text" />
         <TextDiffStates />
         <TextMaxLengthStates />
+        <NumberStates />
         <FieldGroup type="number" />
         <FieldGroup type="boolean" />
         {state("check-primitive", "the internal Check primitive (card 31b): square and circle, checked/unchecked/locked — one --yadad-check-* surface paints every completion box", <CheckStates />)}

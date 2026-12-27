@@ -27,6 +27,9 @@ on screen is the gallery's fictional fixtures (`gallery/src/fixtures.ts`).
 | `number-empty-1280-light.png` | number: input with no value | `#number-empty` | 1280×900 | light |
 | `number-invalid-1280-light.png` | number: input with a validation error | `#number-invalid` | 1280×900 | light |
 | `number-display-value-1280-light.png` | number: read-only display of a value | `#number-display-value` | 1280×900 | light |
+| `number-steppers-at-min-1280-light.png` | number: the - button dimmed at min (it keeps focus) | `#number-steppers-min` | 1280×900 | light |
+| `number-steppers-live-390-dark.png` | number: steppers at phone width, 44 px buttons (dark) | `#number-steppers-live` | 390×900 | dark |
+| `number-steppers-cell-1280-light.png` | number: in a table cell, no steppers | `#number-steppers-cell` | 1280×900 | light |
 | `boolean-filled-1280-light.png` | boolean: input with a value | `#boolean-filled` | 1280×900 | light |
 | `boolean-empty-1280-light.png` | boolean: input with no value | `#boolean-empty` | 1280×900 | light |
 | `boolean-invalid-1280-light.png` | boolean: input with a validation error | `#boolean-invalid` | 1280×900 | light |

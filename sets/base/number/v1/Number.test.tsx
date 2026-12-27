@@ -1,0 +1,196 @@
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import type { NumberField } from "@yadad/core";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NumberInput, stepValue } from "./Number.js";
+
+afterEach(cleanup);
+
+const weight: NumberField = { id: "weight", type: "number", label: "Weight", min: 0, step: 2.5, unit: "kg" };
+
+/** A controlled host: the value lives in state, as the renderer keeps it. */
+function Host({ field = weight, initial, labelledBy, seen }: { field?: NumberField; initial?: number; labelledBy?: string; seen?: (v: number | undefined) => void }) {
+  const [v, setV] = useState<number | undefined>(initial);
+  return (
+    <NumberInput
+      inputId="n"
+      field={field}
+      value={v}
+      invalid={false}
+      {...(labelledBy === undefined ? {} : { labelledBy })}
+      onChange={(next) => {
+        seen?.(next);
+        setV(next);
+      }}
+    />
+  );
+}
+
+const q = (part: string): HTMLButtonElement => document.querySelector<HTMLButtonElement>(`[data-part="${part}"]`)!;
+const input = (): HTMLInputElement => document.querySelector<HTMLInputElement>('[data-part="input"]')!;
+const press = (part: string): void => {
+  fireEvent.pointerDown(q(part), { button: 0, pointerId: 1 });
+  fireEvent.pointerUp(q(part), { pointerId: 1 });
+  fireEvent.click(q(part));
+};
+
+describe("stepValue", () => {
+  it("adds without floating-point dust", () => {
+    expect(stepValue(0.1, 1, { step: 0.2 })).toBe(0.3);
+    expect(stepValue(0.2, 1, { step: 0.1 })).toBe(0.3);
+    expect(stepValue(7.5, -1, { step: 2.5 })).toBe(5);
+    expect(stepValue(0.3, -1, { step: 0.1 })).toBe(0.2);
+  });
+  it("clamps to min and max", () => {
+    expect(stepValue(1, -1, { min: 0, step: 2.5 })).toBe(0);
+    expect(stepValue(99, 1, { max: 100, step: 2.5 })).toBe(100);
+  });
+  it("starts an empty value from min, or 0", () => {
+    expect(stepValue(undefined, 1, { min: 5, step: 1 })).toBe(5);
+    expect(stepValue(undefined, 1, { step: 1 })).toBe(0);
+  });
+});
+
+describe("number steppers", () => {
+  it("goes 0 -> 2.5 -> 5 with +, never below 0 with -, and shows 7.5 not 7.499999", () => {
+    render(<Host initial={0} />);
+    press("increment");
+    expect(input().value).toBe("2.5");
+    press("increment");
+    expect(input().value).toBe("5");
+    press("increment");
+    expect(input().value).toBe("7.5");
+    press("decrement");
+    press("decrement");
+    press("decrement");
+    press("decrement");
+    expect(input().value).toBe("0");
+  });
+
+  it("an empty field plus + starts from min", () => {
+    render(<Host field={{ ...weight, min: 20 }} />);
+    press("increment");
+    expect(input().value).toBe("20");
+  });
+
+  it("names each button with the field's label", () => {
+    render(<Host initial={1} />);
+    expect(q("increment").getAttribute("aria-label")).toBe("Increase Weight");
+    expect(q("decrement").getAttribute("aria-label")).toBe("Decrease Weight");
+  });
+
+  it("announces the new value, with its unit, in a polite status", () => {
+    render(<Host initial={0} />);
+    press("increment");
+    const status = document.querySelector('[data-part="status"]')!;
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.textContent).toBe("2.5 kg");
+  });
+
+  it("then what? focus stays on the pressed button, also at a bound (aria-disabled, not disabled)", () => {
+    render(<Host initial={2.5} />);
+    q("decrement").focus();
+    fireEvent.pointerDown(q("decrement"), { button: 0, pointerId: 1 });
+    fireEvent.pointerUp(q("decrement"), { pointerId: 1 });
+    expect(input().value).toBe("0");
+    expect(document.activeElement).toBe(q("decrement"));
+    expect(q("decrement").getAttribute("aria-disabled")).toBe("true");
+    expect(q("decrement").disabled).toBe(false);
+    press("decrement");
+    expect(input().value).toBe("0");
+    expect(document.activeElement).toBe(q("decrement"));
+  });
+
+  it("keyboard: Enter and Space (a click with no pointerdown) step once", () => {
+    render(<Host initial={0} />);
+    q("increment").focus();
+    fireEvent.keyDown(q("increment"), { key: "Enter" });
+    fireEvent.click(q("increment"));
+    expect(input().value).toBe("2.5");
+    fireEvent.keyDown(q("increment"), { key: " " });
+    fireEvent.click(q("increment"));
+    expect(input().value).toBe("5");
+  });
+
+  it("a mouse press steps once, not twice (pointerdown then click)", () => {
+    render(<Host initial={0} />);
+    press("increment");
+    expect(input().value).toBe("2.5");
+  });
+
+  it("typing still works", () => {
+    const seen = vi.fn();
+    render(<Host initial={0} seen={seen} />);
+    fireEvent.change(input(), { target: { value: "12" } });
+    expect(seen).toHaveBeenLastCalledWith(12);
+    fireEvent.change(input(), { target: { value: "" } });
+    expect(seen).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it("shows no steppers without a step, when read-only, or in a table cell (labelledBy)", () => {
+    const { rerender } = render(<Host field={{ id: "weight", type: "number", label: "Weight" }} initial={1} />);
+    expect(q("increment")).toBeNull();
+    rerender(<Host field={{ ...weight, readOnly: true }} initial={1} />);
+    expect(q("increment")).toBeNull();
+    cleanup();
+    render(<Host initial={1} labelledBy="col" />);
+    expect(q("increment")).toBeNull();
+    expect(input().getAttribute("aria-labelledby")).toBe("col");
+    expect(input().getAttribute("inputmode")).toBe("decimal");
+  });
+
+  it("a whole-number step with min >= 0 asks for the numeric keypad", () => {
+    render(<Host field={{ ...weight, step: 1 }} initial={1} />);
+    expect(input().getAttribute("inputmode")).toBe("numeric");
+  });
+});
+
+describe("hold to repeat", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("repeats while held and stops on release", () => {
+    render(<Host field={{ ...weight, step: 1 }} initial={0} />);
+    fireEvent.pointerDown(q("increment"), { button: 0, pointerId: 1 });
+    expect(input().value).toBe("1");
+    act(() => void vi.advanceTimersByTime(400 + 300));
+    expect(input().value).toBe("4");
+    fireEvent.pointerUp(q("increment"), { pointerId: 1 });
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(input().value).toBe("4");
+  });
+
+  it.each([
+    ["blur", (el: HTMLElement) => fireEvent.blur(el)],
+    ["pointer cancel", (el: HTMLElement) => fireEvent.pointerCancel(el, { pointerId: 1 })],
+  ])("stops on %s", (_name, stop) => {
+    render(<Host field={{ ...weight, step: 1 }} initial={0} />);
+    fireEvent.pointerDown(q("increment"), { button: 0, pointerId: 1 });
+    act(() => void vi.advanceTimersByTime(600));
+    stop(q("increment"));
+    const frozen = input().value;
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(input().value).toBe(frozen);
+  });
+
+  it("stops on unmount (no onChange after)", () => {
+    const seen = vi.fn();
+    const { unmount } = render(<Host field={{ ...weight, step: 1 }} initial={0} seen={seen} />);
+    fireEvent.pointerDown(q("increment"), { button: 0, pointerId: 1 });
+    act(() => void vi.advanceTimersByTime(600));
+    unmount();
+    const calls = seen.mock.calls.length;
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(seen.mock.calls.length).toBe(calls);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stops by itself at the bound, focus still on the button", () => {
+    render(<Host field={{ ...weight, step: 1, max: 3 }} initial={0} />);
+    fireEvent.pointerDown(q("increment"), { button: 0, pointerId: 1 });
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(input().value).toBe("3");
+    expect(vi.getTimerCount()).toBe(0);
+    expect(document.activeElement).toBe(q("increment"));
+  });
+});

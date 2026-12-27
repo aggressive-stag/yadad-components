@@ -32,11 +32,78 @@
     color: var(--yadad-number-unit-color, var(--yadad-color-text-muted));
   }
 
+  /* - and + steppers (a field with a step, outside table cells). The root is the positioned ancestor of the hidden status. */
+  :where([data-yadad="number"][data-part="root"][data-steppers]) {
+    position: relative;
+  }
+
+  :where([data-yadad="number"][data-steppers]) :where([data-part="input"]) {
+    min-inline-size: 0;
+    flex: 1 1 auto;
+    text-align: center;
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  :where([data-yadad="number"][data-steppers]) :where([data-part="input"])::-webkit-inner-spin-button,
+  :where([data-yadad="number"][data-steppers]) :where([data-part="input"])::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  :where([data-yadad="number"]) :where([data-part="decrement"], [data-part="increment"]) {
+    flex: none;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: var(--yadad-number-stepper-size, calc(var(--yadad-space-4) * 2 + var(--yadad-space-1)));
+    min-block-size: var(--yadad-number-stepper-size, calc(var(--yadad-space-4) * 2 + var(--yadad-space-1)));
+    padding: 0;
+    font-family: var(--yadad-number-font-family, var(--yadad-font-family));
+    font-size: var(--yadad-number-stepper-font-size, var(--yadad-font-size-md));
+    line-height: 1;
+    color: var(--yadad-number-stepper-color, var(--yadad-color-accent));
+    background: var(--yadad-number-stepper-background, var(--yadad-color-background));
+    border: var(--yadad-number-border-width, 1px) solid var(--yadad-number-stepper-border, var(--yadad-color-border));
+    border-radius: var(--yadad-number-radius, var(--yadad-radius-sm));
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  :where([data-yadad="number"]) :where([data-part="decrement"], [data-part="increment"]):focus-visible {
+    outline: var(--yadad-focus-ring-width) solid var(--yadad-number-focus, var(--yadad-color-accent));
+    outline-offset: 1px;
+  }
+
+  /* At a bound the button stays focusable (aria-disabled), only dimmed. */
+  :where([data-yadad="number"]) :where([data-part="decrement"], [data-part="increment"])[aria-disabled="true"] {
+    color: var(--yadad-number-stepper-disabled-color, var(--yadad-color-text-muted));
+    cursor: default;
+  }
+
+  :where([data-yadad="number"]) :where([data-part="status"]) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   /* Touch: iOS Safari zooms on any input under 16px, and small controls miss taps. */
   @media (pointer: coarse) {
     :where([data-yadad="number"]) :where([data-part="input"]) {
       font-size: max(var(--yadad-number-touch-font-size, var(--yadad-touch-font-size, max(var(--yadad-space-4), var(--yadad-font-size-md)))), var(--yadad-number-font-size, var(--yadad-font-size-md)));
     min-block-size: var(--yadad-number-tap, var(--yadad-touch-tap, calc(var(--yadad-space-4) * 2 + var(--yadad-space-3))));
+    }
+
+    :where([data-yadad="number"]) :where([data-part="decrement"], [data-part="increment"]) {
+      min-inline-size: var(--yadad-number-tap, var(--yadad-touch-tap, calc(var(--yadad-space-4) * 2 + var(--yadad-space-3))));
+      min-block-size: var(--yadad-number-tap, var(--yadad-touch-tap, calc(var(--yadad-space-4) * 2 + var(--yadad-space-3))));
     }
   }
 }

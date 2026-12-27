@@ -571,8 +571,11 @@ A numeric field with an optional unit suffix.
 **`data-part` names** (marked parts carry the component marker and take `[data-yadad="<component>"][data-part="<name>"]`; nested parts are inside the component root and take the descendant form `[data-yadad="<component>"] [data-part="<name>"]` — the compound form on a nested part matches nothing):
 
 - `root` — the field wrapper (input + unit) (target with `[data-yadad="number"][data-part="root"]`)
+- `decrement` — the − button (fields with a `step`, outside table cells) (target with `[data-yadad="number"] [data-part="decrement"]`)
 - `input` — the number `<input>` (target with `[data-yadad="number"] [data-part="input"]`)
 - `unit` — the unit suffix (e.g. kg) (target with `[data-yadad="number"] [data-part="unit"]`)
+- `increment` — the + button (target with `[data-yadad="number"] [data-part="increment"]`)
+- `status` — visually hidden polite text announcing the value a button just set (target with `[data-yadad="number"] [data-part="status"]`)
 - `display` — read-only value (target with `[data-yadad="number"][data-part="display"]`)
 
 **Per-component variables** (set on the component or an ancestor; the default is shown):
@@ -591,10 +594,16 @@ A numeric field with an optional unit suffix.
 - `--yadad-number-border-invalid` — border color when invalid; default: token `--yadad-color-danger` (error / danger text and borders)
 - `--yadad-number-unit-size` — unit font size; default: token `--yadad-font-size-sm` (small text (labels, secondary, table cells))
 - `--yadad-number-unit-color` — unit color; default: token `--yadad-color-text-muted` (secondary / muted text (labels, captions, empty states))
+- `--yadad-number-stepper-size` — minimum width and height of the − and + buttons with a fine pointer; default: `calc(var(--yadad-space-4) * 2 + var(--yadad-space-1))` (token-derived: `--yadad-space-1`, `--yadad-space-4`)
+- `--yadad-number-stepper-font-size` — font size of the − and + glyphs; default: token `--yadad-font-size-md` (base text (inputs, body, tab labels))
+- `--yadad-number-stepper-color` — color of the − and + glyphs; default: token `--yadad-color-accent` (brand / primary accent — links, focus ring, selected state)
+- `--yadad-number-stepper-background` — background of the − and + buttons; default: token `--yadad-color-background` (page and control background)
+- `--yadad-number-stepper-border` — border color of the − and + buttons; default: token `--yadad-color-border` (borders and dividers)
+- `--yadad-number-stepper-disabled-color` — glyph color of a stepper at its min or max (it stays focusable); default: token `--yadad-color-text-muted` (secondary / muted text (labels, captions, empty states))
 - `--yadad-number-touch-font-size` — input font size under a coarse pointer; defaults to the larger of 1rem and the theme's font-size-md, so it never drops below 16px. Set it smaller only on purpose: iOS then zooms on focus; default: `var(--yadad-touch-font-size, max(var(--yadad-space-4), var(--yadad-font-size-md)))` (token-derived: `--yadad-font-size-md`, `--yadad-space-4`)
-- `--yadad-number-tap` — minimum input height under a coarse pointer (the tap target on a phone); default: `var(--yadad-touch-tap, calc(var(--yadad-space-4) * 2 + var(--yadad-space-3)))` (token-derived: `--yadad-space-3`, `--yadad-space-4`)
+- `--yadad-number-tap` — minimum input height under a coarse pointer (the tap target on a phone); the − and + buttons use it as their minimum width and height too; default: `var(--yadad-touch-tap, calc(var(--yadad-space-4) * 2 + var(--yadad-space-3)))` (token-derived: `--yadad-space-3`, `--yadad-space-4`)
 
-**Theme tokens it reads:** `--yadad-color-accent`, `--yadad-color-background`, `--yadad-color-border`, `--yadad-color-danger`, `--yadad-color-text`, `--yadad-color-text-muted`, `--yadad-focus-ring-width`, `--yadad-font-family`, `--yadad-font-size-md`, `--yadad-font-size-sm`, `--yadad-radius-sm`, `--yadad-space-2`, `--yadad-space-3`, `--yadad-space-4`
+**Theme tokens it reads:** `--yadad-color-accent`, `--yadad-color-background`, `--yadad-color-border`, `--yadad-color-danger`, `--yadad-color-text`, `--yadad-color-text-muted`, `--yadad-focus-ring-width`, `--yadad-font-family`, `--yadad-font-size-md`, `--yadad-font-size-sm`, `--yadad-radius-sm`, `--yadad-space-1`, `--yadad-space-2`, `--yadad-space-3`, `--yadad-space-4`
 
 ### pager
 

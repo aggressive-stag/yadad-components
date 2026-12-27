@@ -118,6 +118,9 @@ function manifest(): Shot[] {
     }
   }
   // The states only one type has.
+  push({ file: "number-steppers-at-min-1280-light.png", what: "number: the - button dimmed at min (it keeps focus)", width: 1280, scheme: "light", selector: "#number-steppers-min" });
+  push({ file: "number-steppers-live-390-dark.png", what: "number: steppers at phone width, 44 px buttons (dark)", width: 390, scheme: "dark", selector: "#number-steppers-live" });
+  push({ file: "number-steppers-cell-1280-light.png", what: "number: in a table cell, no steppers", width: 1280, scheme: "light", selector: "#number-steppers-cell" });
   push({ file: "text-multiline-1280-light.png", what: "text: multiline textarea", width: 1280, scheme: "light", selector: "#text-multiline" });
   push({ file: "text-diff-1280-light.png", what: "text display: word-level compare marks (added/removed runs)", width: 1280, scheme: "light", selector: "#text-diff-short" });
   push({ file: "select-display-labelled-1280-light.png", what: "select display: option label with its vocabulary dot", width: 1280, scheme: "light", selector: "#select-display-labelled" });
