@@ -148,8 +148,8 @@ export function chartMargins(
   return {
     // A glyph rises a little under its font size above the baseline.
     top: MARGIN.top + Math.ceil(extra * 0.93),
-    // The x labels rise further and the zero tick hangs lower.
-    bottom: MARGIN.bottom + Math.ceil(extra * 1.25),
+    // The x labels rise further and the zero tick hangs lower, by how much depends on the font: allow for a tall one.
+    bottom: MARGIN.bottom + Math.ceil(extra * 1.5),
     left: Math.max(MARGIN.left, Math.ceil(chars * TICK_CHAR_PX * Math.max(1, fontPx / BASE_FONT_PX)) + 8),
   };
 }
