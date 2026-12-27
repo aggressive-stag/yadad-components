@@ -150,13 +150,8 @@ export function NumberInput({ inputId, field, value, onChange, invalid, describe
   const atMax = steppers && value !== undefined && field.max !== undefined && value >= field.max;
   const wholeSteps = steppers && Number.isInteger(field.step) && (field.min ?? -1) >= 0;
 
-  return (
-    <div data-yadad="number" data-part="root" data-steppers={steppers ? "" : undefined}>
-      {steppers && (
-        <button type="button" data-part="decrement" aria-label={decrease} aria-disabled={atMin || undefined} {...press(-1)}>
-          <span aria-hidden="true">{"\u2212"}</span>
-        </button>
-      )}
+  const control = (
+    <>
       <input
         id={inputId}
         name={field.id}
@@ -178,6 +173,18 @@ export function NumberInput({ inputId, field, value, onChange, invalid, describe
           {field.unit}
         </span>
       )}
+    </>
+  );
+
+  return (
+    <div data-yadad="number" data-part="root" data-steppers={steppers ? "" : undefined}>
+      {steppers && (
+        <button type="button" data-part="decrement" aria-label={decrease} aria-disabled={atMin || undefined} {...press(-1)}>
+          <span aria-hidden="true">{"\u2212"}</span>
+        </button>
+      )}
+      {/* With steppers the input and unit travel together, so a narrow row can give them a line of their own. */}
+      {steppers ? <span data-part="value">{control}</span> : control}
       {steppers && (
         <button type="button" data-part="increment" aria-label={increase} aria-disabled={atMax || undefined} {...press(1)}>
           <span aria-hidden="true">+</span>

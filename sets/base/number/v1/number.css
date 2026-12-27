@@ -35,6 +35,17 @@
   /* - and + steppers (a field with a step, outside table cells). The root is the positioned ancestor of the hidden status. */
   :where([data-yadad="number"][data-part="root"][data-steppers]) {
     position: relative;
+    flex-wrap: wrap;
+  }
+
+  /* The row stacks (-, value, + on a line each) when it is narrower than the stack width, which is in rem and
+     so grows with the text size: the basis is 0 in a wide row and longer than any line in a narrow one. */
+  :where([data-yadad="number"][data-steppers]) :where([data-part="value"]) {
+    display: flex;
+    flex: 1 1 calc((var(--yadad-number-stack-width, calc(var(--yadad-space-4) * 10)) - 100%) * 999);
+    align-items: center;
+    gap: var(--yadad-number-gap, var(--yadad-space-2));
+    min-inline-size: 0;
   }
 
   :where([data-yadad="number"][data-steppers]) :where([data-part="input"]) {
@@ -52,7 +63,8 @@
   }
 
   :where([data-yadad="number"]) :where([data-part="decrement"], [data-part="increment"]) {
-    flex: none;
+    /* Natural width in a row; a whole line when the row stacks (see the value part above). */
+    flex: 0 1 calc((var(--yadad-number-stack-width, calc(var(--yadad-space-4) * 10)) - 100%) * 999);
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;

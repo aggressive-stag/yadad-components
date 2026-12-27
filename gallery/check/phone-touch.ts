@@ -25,6 +25,8 @@
  *      every gallery theme.
  *   9. Labels and errors stay attached to their inputs and nothing overlaps
  *      or runs off the right edge at 200% text.
+ *  10. A number field's - and + stay on screen with a readable value between
+ *      or above them, and are one row at normal text size.
  *
  * Not published with the package. Run it against the gallery (see README
  * "Real-browser checks"):
@@ -77,6 +79,8 @@ const TAP_TARGETS: Array<[string, string]> = [
   ["sort header", "#table-few-rows [data-part=sort]"],
   ["tab", "#tabs-two [role=tab]"],
   ["picker (select)", "#select-filled select"],
+  ["stepper -", "#number-steppers-live [data-part=decrement]"],
+  ["stepper +", "#number-steppers-live [data-part=increment]"],
 ];
 
 const browser = await chromium.launch(launch);
@@ -251,6 +255,27 @@ for (const vp of VIEWPORTS) {
         });
         check(run, "table: non-sortable header hidden visually only", hidden !== null && hidden.w <= 1 && hidden.h <= 1, JSON.stringify(hidden));
       }
+
+      // 10. number steppers: the buttons stay on screen and the value stays
+      //     readable between them; at normal text size on a 390 screen they
+      //     are still one row.
+      const stepper = await page.evaluate(() => {
+        const root = document.querySelector("#number-steppers-live [data-part=root][data-steppers]")!;
+        const input = root.querySelector<HTMLInputElement>("[data-part=input]")!;
+        const s = getComputedStyle(input);
+        const pen = document.createElement("canvas").getContext("2d")!;
+        pen.font = `${s.fontSize} ${s.fontFamily}`;
+        const room = input.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+        const boxes = [...root.querySelectorAll("button"), input].map((e) => e.getBoundingClientRect());
+        return {
+          needs: Math.ceil(pen.measureText("102.5").width),
+          room: Math.round(room),
+          offScreen: boxes.some((r) => r.left < -1 || r.right > document.documentElement.clientWidth + 1),
+          oneRow: boxes.every((r) => r.top < boxes[0]!.bottom && r.bottom > boxes[0]!.top),
+        };
+      });
+      check(run, "number steppers: buttons on screen, value readable", !stepper.offScreen && stepper.room >= stepper.needs, JSON.stringify(stepper));
+      if (vp.id === "390" && size === "100%") check(run, "number steppers: one row at normal text", stepper.oneRow, JSON.stringify(stepper));
 
       // 9. labels/errors attached, nothing overlaps or overflows the page
       const attach = await page.evaluate(() => {

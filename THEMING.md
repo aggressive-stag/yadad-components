@@ -570,10 +570,11 @@ A numeric field with an optional unit suffix.
 
 **`data-part` names** (marked parts carry the component marker and take `[data-yadad="<component>"][data-part="<name>"]`; nested parts are inside the component root and take the descendant form `[data-yadad="<component>"] [data-part="<name>"]` — the compound form on a nested part matches nothing):
 
-- `root` — the field wrapper (input + unit) (target with `[data-yadad="number"][data-part="root"]`)
-- `decrement` — the − button (fields with a `step`, outside table cells) (target with `[data-yadad="number"] [data-part="decrement"]`)
 - `input` — the number `<input>` (target with `[data-yadad="number"] [data-part="input"]`)
 - `unit` — the unit suffix (e.g. kg) (target with `[data-yadad="number"] [data-part="unit"]`)
+- `root` — the field wrapper (input + unit) (target with `[data-yadad="number"][data-part="root"]`)
+- `decrement` — the − button (fields with a `step`, outside table cells) (target with `[data-yadad="number"] [data-part="decrement"]`)
+- `value` — with steppers, the wrapper of the input and unit (its own line when the row is too narrow) (target with `[data-yadad="number"] [data-part="value"]`)
 - `increment` — the + button (target with `[data-yadad="number"] [data-part="increment"]`)
 - `status` — visually hidden polite text announcing the value a button just set (target with `[data-yadad="number"] [data-part="status"]`)
 - `display` — read-only value (target with `[data-yadad="number"][data-part="display"]`)
@@ -594,6 +595,7 @@ A numeric field with an optional unit suffix.
 - `--yadad-number-border-invalid` — border color when invalid; default: token `--yadad-color-danger` (error / danger text and borders)
 - `--yadad-number-unit-size` — unit font size; default: token `--yadad-font-size-sm` (small text (labels, secondary, table cells))
 - `--yadad-number-unit-color` — unit color; default: token `--yadad-color-text-muted` (secondary / muted text (labels, captions, empty states))
+- `--yadad-number-stack-width` — a field with steppers narrower than this stacks −, value and + on a line each; in rem, so it grows with the text size; default: `calc(var(--yadad-space-4) * 10)` (token-derived: `--yadad-space-4`)
 - `--yadad-number-stepper-size` — minimum width and height of the − and + buttons with a fine pointer; default: `calc(var(--yadad-space-4) * 2 + var(--yadad-space-1))` (token-derived: `--yadad-space-1`, `--yadad-space-4`)
 - `--yadad-number-stepper-font-size` — font size of the − and + glyphs; default: token `--yadad-font-size-md` (base text (inputs, body, tab labels))
 - `--yadad-number-stepper-color` — color of the − and + glyphs; default: token `--yadad-color-accent` (brand / primary accent — links, focus ring, selected state)

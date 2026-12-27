@@ -71,6 +71,7 @@ Without a `step` nothing changes: the bare input, as before. Behavior:
 - Under a coarse pointer each button is at least 44 px square (`--yadad-number-tap`, `--yadad-touch-tap`).
 - A whole-number `step` with `min` of 0 or more asks the phone for the numeric keypad (`inputMode="numeric"`); otherwise `decimal`.
 - The native spin arrows are hidden when the buttons show, so there is one set.
+- A field narrower than `--yadad-number-stack-width` (10rem: 160px at normal text, 320px at 200%) stacks −, the value with its unit, and + on a line each, so large text never pushes a button off a phone or squeezes the value away. The input and unit sit in a `data-part="value"` wrapper for this.
 
 Pass `strings` (`{ decrease(label), increase(label) }`) to the Input to translate the button names.
 
