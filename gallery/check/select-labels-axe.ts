@@ -1,4 +1,4 @@
-// Card 23b: option labels, the colour vocabulary dot, h2 titles, and an axe
+// Card 23b: option labels, the colour vocabulary dot, heading levels, and an axe
 // run scoped to the affected gallery states (house rule: scope selectors to
 // the exact rows; the rest of the gallery has deliberately odd states).
 // Run from the repo root:
@@ -52,12 +52,15 @@ const noDot = await page.evaluate(() => ({
 check("a colour outside the vocabulary paints no dot", noDot.sw && noDot.text === "Hot", JSON.stringify(noDot));
 
 // 5. RFC 0008 item 12: titles are h2.
-const h2 = await page.evaluate(() => ({
+const headings = await page.evaluate(() => ({
   panel: document.querySelector("#panel-titled [data-part='title']")?.tagName ?? null,
-  board: document.querySelector('[data-part="column-heading"]')?.tagName ?? null,
+  board: document.querySelector("#board-columns [data-part='title']")?.tagName ?? null,
+  column: document.querySelector("#board-columns [data-part='column-heading']")?.tagName ?? null,
 }));
-check("panel title renders h2", h2.panel === "H2", String(h2.panel));
-check("board column heading renders h2", h2.board === "H2", String(h2.board));
+check("panel title renders h2", headings.panel === "H2", String(headings.panel));
+check("board title renders h2", headings.board === "H2", String(headings.board));
+// The columns sit under the board's own title, so they are one level down.
+check("board column heading renders h3", headings.column === "H3", String(headings.column));
 
 // 6. FormItem.label override: the frame label is the item label, bound to the control.
 const frame = await page.evaluate(() => {
