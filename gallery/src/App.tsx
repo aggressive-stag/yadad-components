@@ -1684,7 +1684,7 @@ function HeroStates(): ReactNode {
               </div>
             </Panel>
           </div>
-          <div style={{ flex: "999 1 min(340px, 100%)", minInlineSize: 0, display: "grid", gap: "0.5rem" }}>
+          <div style={{ flex: "999 1 min(280px, 100%)", minInlineSize: 0, display: "grid", gap: "0.5rem" }}>
             <Count label="Working sets" value={4} />
             <Table
               caption="Sets"
