@@ -59,12 +59,6 @@ const ACCEPT: AcceptEntry[] = [
     why: "a tab list wider than the screen scrolls internally (tabs-keyboard.ts is the contract); the alternative — shrinking tabs — breaks the 44px targets",
   },
   {
-    defect: "V7",
-    component: "boolean",
-    part: "input",
-    why: "the checklist box is the documented thumb-sized default (RFC 0009 item 6 / 31c: --yadad-boolean-size = 1.5x space-4 = 24px) — a host that needs the full 44px row raises --yadad-boolean-size or wraps the input in a field-frame label; the gallery demo keeps the documented default on purpose",
-  },
-  {
     defect: "V1",
     component: "board",
     part: "cards",

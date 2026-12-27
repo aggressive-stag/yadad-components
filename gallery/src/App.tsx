@@ -48,6 +48,7 @@ import {
   weekTitle,
 } from "./fixtures.js";
 import { OpenControlsStates } from "./OpenControls.js";
+import { RealScreensStates } from "./RealScreens.js";
 import "./gallery.css";
 
 const { FieldFrame, Section, Button, Table, ErrorSummary, Tabs, Panel, Calendar: CalendarMaybe, Board: BoardMaybe, Dialog: DialogMaybe } = baseRegistry.layout;
@@ -804,19 +805,17 @@ function ActionsDialogState({ scenario }: { scenario: ActionsDialogScenario }): 
                   ErrorSummary stays reserved for view-level refusals. */}
             </>
           ) : null}
-          <p className="dialog-buttons">
-            <Button label="Cancel" type="button" variant="secondary" disabled={false} onPress={closeDialog} />
-            <Button
-              label={scenario === "reason" ? "Save" : "Confirm"}
-              type="button"
-              variant="primary"
-              disabled={false}
-              onPress={() => {
-                if (scenario === "reason" && invalidNote) return; // keep the dialog open; its ErrorSummary explains
-                finish(scenario === "refused" ? "refused" : scenario === "stale" ? "stale" : "done");
-              }}
-            />
-          </p>
+          <Button label="Cancel" type="button" variant="secondary" disabled={false} onPress={closeDialog} />
+          <Button
+            label={scenario === "reason" ? "Save" : "Confirm"}
+            type="button"
+            variant="primary"
+            disabled={false}
+            onPress={() => {
+              if (scenario === "reason" && invalidNote) return; // keep the dialog open; its ErrorSummary explains
+              finish(scenario === "refused" ? "refused" : scenario === "stale" ? "stale" : "done");
+            }}
+          />
         </Dialog>
       ) : null}
     </div>
@@ -1494,10 +1493,8 @@ function DialogConfirmDemo({ subject }: { subject?: string } = {}): ReactNode {
         <Dialog label="Delete record?" onClose={() => { setResult("dismissed"); setOpen(false); }}>
           <p>Deleting is permanent. The record and its comments go with it.</p>
           {subject === undefined ? null : <p data-yadad-confirm-subject="">{subject}</p>}
-          <p className="dialog-buttons">
-            <Button label="Cancel" type="button" variant="secondary" disabled={false} onPress={() => { setResult("Cancel"); setOpen(false); }} />{" "}
-            <Button label="Confirm" type="button" variant="primary" disabled={false} onPress={() => { setResult("Confirm"); setOpen(false); }} />
-          </p>
+          <Button label="Cancel" type="button" variant="secondary" disabled={false} onPress={() => { setResult("Cancel"); setOpen(false); }} />
+          <Button label="Confirm" type="button" variant="primary" disabled={false} onPress={() => { setResult("Confirm"); setOpen(false); }} />
         </Dialog>
       ) : null}
     </>
@@ -1544,10 +1541,8 @@ function DialogDemo(): ReactNode {
             />
           </FieldFrame>
           {invalid ? <ErrorSummary id="dialog-demo-errors" errors={errors} /> : null}
-          <p className="dialog-buttons">
-            <Button label="Cancel" type="button" variant="secondary" disabled={false} onPress={() => close("Cancel")} />{" "}
-            <Button label="Confirm" type="button" variant="primary" disabled={false} onPress={() => close("Confirm")} />
-          </p>
+          <Button label="Cancel" type="button" variant="secondary" disabled={false} onPress={() => close("Cancel")} />
+          <Button label="Confirm" type="button" variant="primary" disabled={false} onPress={() => close("Confirm")} />
         </Dialog>
       ) : null}
     </>
@@ -2328,10 +2323,8 @@ export default function App(): ReactNode {
             "static (modal={false}): the same shell rendered in-flow, for demos and print",
             <DialogComponent label="Delete record?" onClose={() => {}} modal={false}>
               <p>Deleting is permanent.</p>
-              <p className="dialog-buttons">
-                <Button label="Cancel" type="button" variant="secondary" disabled={false} />{" "}
-                <Button label="Delete" type="button" variant="primary" tone="danger" disabled={false} />
-              </p>
+              <Button label="Cancel" type="button" variant="secondary" disabled={false} />
+              <Button label="Delete" type="button" variant="primary" tone="danger" disabled={false} />
             </DialogComponent>,
           )}
           {state(
@@ -2342,6 +2335,8 @@ export default function App(): ReactNode {
         </section>
 
         <OpenControlsStates />
+
+        <RealScreensStates />
 
         <StressStates />
       </div>
