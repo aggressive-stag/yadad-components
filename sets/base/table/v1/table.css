@@ -217,6 +217,30 @@
       margin-inline-start: 0;
     }
 
+    /* A cell's buttons (the renderer's row buttons) wrap onto their own lines
+       under the label, and a long text wraps inside its button. Side by side
+       in one flex line they could not shrink below their longest word, and
+       what stuck out was cut off by the root's overflow. */
+    :where([data-yadad="table"]) :where([data-part="row"]) > :where([data-part="cell"]):has([data-yadad="button"]) {
+      flex-wrap: wrap;
+    }
+
+    :where([data-yadad="table"]) :where([data-part="row"]) > :where([data-part="cell"]):has([data-yadad="button"])::before {
+      flex-basis: 100%;
+    }
+
+    :where([data-yadad="table"]) :where([data-part="cell"]):has([data-yadad="button"]) > :where(*) {
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+
+    /* No column to squeeze here, so one long word breaks inside its button
+       instead of widening it past the row (the desktop rule above keeps words
+       whole). */
+    :where([data-yadad="table"]) :where([data-part="cell"]) :where([data-yadad="button"][data-part="root"]) {
+      overflow-wrap: anywhere;
+    }
+
     /* The actions cell keeps its thumb targets honest: the label takes a
        line of its own and the buttons (and the opened menu) run the full
        card width, so labels never break letter-by-letter in a 60% column. */

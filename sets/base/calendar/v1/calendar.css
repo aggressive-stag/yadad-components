@@ -284,6 +284,10 @@
     flex-direction: column;
     gap: calc(var(--yadad-space-1) / 2);
     text-align: start;
+    /* A long title wraps inside its day; without these the longest word set
+       the entry's width and the rest of the line was cut off. */
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   :where([data-yadad="calendar"]) :where([data-part="entry-open"], [data-part="entry-static"]) {
