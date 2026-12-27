@@ -1,11 +1,11 @@
 /**
  * Shared layout audit over the whole gallery (UI-polish round, card 34a).
  *
- * Runs the probe in probe/layout-probe.ts over every gallery
+ * Runs the published probe, probe/layout-probe.ts, over every gallery
  * section at 1280x800, 390x844 touch and 320x568, in light and dark, and
- * exits non-zero on any finding that is not on the allow-list below. Each
- * allow-list entry says WHY the pattern is intended — a green run with an
- * unexplained allow-list is not a pass.
+ * exits non-zero on any finding the accept list below does not cover, and on
+ * any entry of it that no longer matches. Each entry says why the pattern is
+ * intended.
  *
  * The probe also self-tests: every seeded regression (see the lib header)
  * must come back as a finding naming the component part, and a clean re-run
@@ -21,7 +21,7 @@
  */
 import { chromium, type Page } from "playwright-core";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { auditLayout, type LayoutFinding } from "../../probe/layout-probe.ts";
+import { auditLayout, splitFindings, type AcceptEntry, type LayoutFinding } from "../../probe/layout-probe.ts";
 
 const url = process.env.GALLERY_URL || "http://localhost:5199/";
 const launch: { executablePath?: string } = process.env.PLAYWRIGHT_EXECUTABLE_PATH
@@ -42,109 +42,61 @@ const SCOPE = "div.gallery";
 const EXCLUDE = "nav, h1, h2, .note";
 
 /**
- * Allow-list: findings that are the intended design. Every entry states why.
- * Matched as `defect` + `component` + `part` (part "" = any) + text prefix.
+ * Findings that are the intended design, each with why. An entry that stops
+ * matching anything fails the check, like any other stale accept list.
  */
-const ALLOW: Array<{ defect: string; component: string; part?: string; text?: string; reason: string }> = [
-  {
-    defect: "V2",
-    component: "table",
-    part: "root",
-    reason: "a table genuinely wider than the screen scrolls sideways inside its own wrapper (plan V4: the page never does) — the deliberate scroller for the table region",
-  },
+const ACCEPT: AcceptEntry[] = [
   {
     defect: "V2",
     component: "board",
     part: "columns",
-    reason: "the board's column strip is the deliberate horizontal scroller; many-columns is exactly this case and each column scrolls on its own",
+    why: "the board's column strip is the deliberate horizontal scroller; many-columns is exactly this case and each column scrolls on its own",
   },
   {
     defect: "V2",
     component: "tabs",
     part: "list",
-    reason: "a tab list wider than the screen scrolls internally (tabs-keyboard.ts is the contract); the alternative — shrinking tabs — breaks the 44px targets",
-  },
-  {
-    defect: "V2",
-    component: "reference",
-    part: "listbox",
-    reason: "the open combobox list is a bounded, deliberate listbox scroller (64px option rows × up to 40 options) — a listbox scrolls, the page does not",
-  },
-  {
-    defect: "V2",
-    component: "dialog",
-    part: "body",
-    reason: "the dialog body owns overflow at phone width and 200% text (card comment in dialog.css) so the footer buttons stay reachable — one deliberate scroller per dialog",
-  },
-  {
-    defect: "V2",
-    component: "calendar",
-    part: "day",
-    reason: "an agenda day scrolls its own entries past the cap inside the day box; the page never scrolls for it (31e sticky contract)",
-  },
-  {
-    defect: "V1",
-    component: "board",
-    part: "move-panel",
-    reason: "the Move-to panel sits inside a fixed-height board column and scrolls itself so Cancel stays reachable — nested on purpose, board.css owns the contract",
-  },
-  {
-    defect: "V1",
-    component: "reference",
-    part: "listbox",
-    reason: "the combobox listbox is under the 240px tiny-box line on purpose (16 space-4s): an option list that grew past the viewport would cover the field being typed in",
-  },
-  {
-    defect: "V1",
-    component: "table",
-    part: "root",
-    reason: "a wide table's wrapper is narrower than 200px only inside the gallery's 320px phone-frame demos; the scroll is the table's own and intended",
+    why: "a tab list wider than the screen scrolls internally (tabs-keyboard.ts is the contract); the alternative — shrinking tabs — breaks the 44px targets",
   },
   {
     defect: "V7",
     component: "boolean",
     part: "input",
-    reason: "the checklist box is the documented thumb-sized default (RFC 0009 item 6 / 31c: --yadad-boolean-size = 1.5x space-4 = 24px) — a host that needs the full 44px row raises --yadad-boolean-size or wraps the input in a field-frame label; the gallery demo keeps the documented default on purpose",
+    why: "the checklist box is the documented thumb-sized default (RFC 0009 item 6 / 31c: --yadad-boolean-size = 1.5x space-4 = 24px) — a host that needs the full 44px row raises --yadad-boolean-size or wraps the input in a field-frame label; the gallery demo keeps the documented default on purpose",
   },
   {
     defect: "V1",
     component: "board",
     part: "cards",
-    reason: "each column's card list owns its vertical scroll under --yadad-board-column-max-height (board.css), nested inside the columns strip's horizontal scroll on purpose — that is the board's pinned-header contract (31), one scroller per axis per region",
+    why: "each column's card list owns its vertical scroll under --yadad-board-column-max-height (board.css), nested inside the columns strip's horizontal scroll on purpose — that is the board's pinned-header contract (31), one scroller per axis per region",
   },
   {
     defect: "V2",
     component: "calendar",
     part: "navigator",
-    reason: "the phone week-map owns its horizontal scroll by design (calendar.css, card 32a): seven 44px tracks need 308px against a 262px content box at 320, so the map scrolls and every day button keeps the 44px tap floor — the component scrolls, the page never does",
+    why: "the phone week-map owns its horizontal scroll by design (calendar.css, card 32a): seven 44px tracks need 308px against a 262px content box at 320, so the map scrolls and every day button keeps the 44px tap floor — the component scrolls, the page never does",
   },
   {
     defect: "V1",
     component: "text",
     part: "input",
-    reason: "a multiline text field is a rows=4 <textarea> (text/v1 contract, pinned by gallery/check/text-multiline.ts): content past the fourth row scrolls inside the textarea — that is what a textarea is; the page never scrolls for it and resizes are vertical-only",
+    why: "a multiline text field is a rows=4 <textarea> (text/v1 contract, pinned by gallery/check/text-multiline.ts): content past the fourth row scrolls inside the textarea — that is what a textarea is; the page never scrolls for it and resizes are vertical-only",
   },
   {
     defect: "V2",
     component: "series",
     part: "table",
-    reason: "the table display scrolls its wide content by design (card 34a): the table box becomes block + overflow-x:auto — the documented trick the chart path already uses — so a long group label scrolls inside the table instead of widening the page",
+    why: "the table display scrolls its wide content by design (card 34a): the table box becomes block + overflow-x:auto — the documented trick the chart path already uses — so a long group label scrolls inside the table instead of widening the page",
   },
 ];
 
-const allowed = (f: LayoutFinding): string | null => {
-  for (const a of ALLOW) {
-    if (a.defect !== f.defect) continue;
-    if (a.component !== f.component) continue;
-    if (a.part !== undefined && a.part !== "" && a.part !== f.part) continue;
-    if (a.text !== undefined && !f.text.startsWith(a.text)) continue;
-    return a.reason;
-  }
-  return null;
-};
+const runProbe = (page: Page, seeds: string[], run?: string): Promise<LayoutFinding[]> =>
+  page.evaluate(auditLayout, { scope: SCOPE, exclude: EXCLUDE, seeds, ...(run === undefined ? {} : { page: run }) });
 
-const runProbe = (page: Page, seeds: string[]): Promise<LayoutFinding[]> =>
-  page.evaluate(auditLayout, { scope: SCOPE, exclude: EXCLUDE, seeds });
+const everything: LayoutFinding[] = [];
+const runs: Array<[run: string, what: string]> = [];
+const line = (f: LayoutFinding): string =>
+  `${f.defect} ${f.component}/${f.part} ${f.selector} "${f.text}" — ${f.actual} (${f.detail})`;
 
 // Open the interactive surfaces the probe should see: every combobox
 // (reference) listbox, every closed table "Actions" overflow, every Earlier
@@ -200,28 +152,29 @@ for (const vp of VIEWPORTS) {
     const run = `vp${vp.id} ${theme}${vp.touch ? " touch" : ""}`;
 
     // closed surfaces
-    const closed = await runProbe(page, []);
+    const closed = await runProbe(page, [], `${run} closed`);
     if (jsonDir) writeFileSync(`${jsonDir}/layout-${vp.id}-${theme}.json`, JSON.stringify(closed, null, 1));
-    const closedBad = closed.filter((f) => allowed(f) === null);
-    check(
-      `${run}: probe clean (closed surfaces)`,
-      closedBad.length === 0,
-      closedBad.map((f) => `${f.defect} ${f.component}/${f.part} ${f.selector} "${f.text}" — ${f.actual} (${f.detail})`).join("\n     "),
-    );
+    everything.push(...closed);
+    runs.push([`${run} closed`, `${run}: probe clean (closed surfaces)`]);
 
     // opened surfaces (listboxes, actions panels, dialogs, folds)
     const opened = await openSurfaces(page);
     await page.waitForTimeout(150);
-    const openedFindings = await runProbe(page, []);
+    const openedFindings = await runProbe(page, [], `${run} open`);
     if (jsonDir) writeFileSync(`${jsonDir}/layout-${vp.id}-${theme}-open.json`, JSON.stringify(openedFindings, null, 1));
-    const openedBad = openedFindings.filter((f) => allowed(f) === null);
-    check(
-      `${run}: probe clean (${opened} surfaces opened)`,
-      openedBad.length === 0,
-      openedBad.map((f) => `${f.defect} ${f.component}/${f.part} ${f.selector} "${f.text}" — ${f.actual} (${f.detail})`).join("\n     "),
-    );
+    everything.push(...openedFindings);
+    runs.push([`${run} open`, `${run}: probe clean (${opened} surfaces opened)`]);
     await ctx.close();
   }
+}
+
+{
+  const { failures, unused } = splitFindings(everything, ACCEPT);
+  for (const [run, what] of runs) {
+    const bad = failures.filter((f) => f.page === run);
+    check(what, bad.length === 0, bad.map(line).join("\n     "));
+  }
+  check("every accept entry still matches a finding", unused.length === 0, unused.map((e) => JSON.stringify(e)).join("\n     "));
 }
 
 // --- the probe must catch each seeded regression (390 touch) ----------------
@@ -261,6 +214,8 @@ for (const vp of VIEWPORTS) {
     const findings = await page.evaluate(auditLayout, { scope: SCOPE, exclude: EXCLUDE, seeds: [seed] });
     const fresh = findings.filter((f) => !baselineKeys.has(keyOf(f)));
     const hits = fresh.filter((f) => f.defect === defect);
+    const missing = findings.filter((f) => f.defect === "V0");
+    check(`seed ${seed} finds its target`, missing.length === 0, missing.map(line).join(" | "));
     check(`seed ${seed} (${what}) is caught as ${defect} and names a part`,
       hits.length > 0 && hits.some((f) => f.component || f.part || f.selector),
       hits.length === 0 ? `probe passed on a broken page (${fresh.length} fresh findings of other kinds: ${fresh.map((f) => f.defect).join(",")})` : hits.map((f) => `${f.component}/${f.part} ${f.selector}`).join(" | "));

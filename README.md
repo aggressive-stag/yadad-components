@@ -110,6 +110,33 @@ Names (the same list for both paths): `board`, `boolean`, `button`, `calendar`, 
 
 Each component lives under `sets/base/<name>/v1/`. Versions sit side by side, so a future breaking change arrives as a new `v2` rather than an in-place edit. `Check` is the internal completion box every checkbox in the set is built on; it lives under `sets/internal/check/v1/` and is not in the registry.
 
+## Layout probe
+
+`@yadad/components/layout-probe` looks at a rendered page in a real browser and reports what is broken about its layout: tiny, nested or stray scroll boxes, one-letter text, a page wider than the screen, clipped text, overlapping controls, small touch targets and input fonts, zero-size parts. It has no imports, so it needs neither React nor the stylesheet. The kinds (`V1` to `V12`) and every option are described at the top of [`probe/layout-probe.ts`](./probe/layout-probe.ts). It ships with the components, so the version you install is the one that matches them.
+
+```ts
+import { auditLayout, splitFindings, type AcceptEntry } from "@yadad/components/layout-probe";
+
+const findings = [];
+for (const name of pages) {
+  await page.goto(urlOf(name));
+  findings.push(...(await page.evaluate(auditLayout, { page: name })));
+}
+const accept: AcceptEntry[] = [
+  { defect: "V2", component: "table", part: "root", why: "a wide table scrolls inside its own wrapper" },
+  { defect: "V5", selector: 'th[data-part="header"]', maxWidth: 600, why: "headers kept as a hidden strip on phones" },
+  { defect: "V2", selector: "#day-list", pagePattern: "^calendar", why: "the one scroller of this screen" },
+];
+const { failures } = splitFindings(findings, accept);
+expect(failures).toEqual([]);
+```
+
+Nothing passes by being skipped. A page with no yadad parts, a `scope` or `require` selector that matches nothing, a seed whose part is gone and an accept entry that matches no finding any more are all `V0` failures. So collect the findings of the whole run first and call `splitFindings` once. A page that is meant to have no yadad parts takes `allowNoRoots: true`.
+
+An entry needs a `defect`, a `why` and at least one of `selector` (a substring, or a list that must all appear), `selectorPattern`, `component`, `part`, `text` or `pagePattern`; `minWidth` and `maxWidth` narrow it by viewport. A misspelt field throws.
+
+A driver that evaluates text rather than importing loads `dist/probe/layout-probe.script.js` from the installed package (also exported as `@yadad/components/layout-probe.script.js`), which defines the globals `auditLayout`, `splitFindings` and `PROBE_PARTS`.
+
 ## Theming
 
 Everything is styled through a public surface, so you never fork a component to change its look:

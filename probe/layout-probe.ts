@@ -1,89 +1,69 @@
 /**
- * Shared layout audit — the DOM-side probe for the UI-polish round, card 34a.
+ * The layout probe: what a real browser can see is broken about a rendered
+ * page. Published as `@yadad/components/layout-probe` (RFC 0013 item 16), and
+ * as the plain script `dist/probe/layout-probe.script.js`.
  *
- * One self-contained function, NO imports: a host app can serialize it
- * straight into its own page (Playwright `page.evaluate(auditLayout, opts)` /
- * CDP `Runtime.evaluate`) and get JSON findings back. The type annotations
- * are all erasable, so the function's own text is plain JS once loaded.
- * Generic: nothing in here names an app; components are named only through
- * their public `data-yadad` / `data-part` attributes.
+ * `auditLayout` is one self-contained function with NO imports, so a driver can
+ * serialize it straight into a page (Playwright `page.evaluate(auditLayout,
+ * opts)`). Keep it that way: nothing inside it may refer to anything outside it.
+ * `splitFindings` sorts the findings of a whole run into failures and accepted
+ * ones. Nothing here names an app; components are named only through their
+ * public `data-yadad` / `data-part` attributes. The probe ships inside the
+ * package, so a copy is right for exactly the component version it came with.
  *
- * What it probes (plan §2 step 4 of the UI-polish standard):
- *   V1  tiny scroll box — an element with its own scrollbar that is under
+ * What it reports:
+ *   V0  probe mismatch: the probe could not look at what it was told to. The
+ *       `scope` selector matches nothing; no rendered element is inside a
+ *       [data-yadad] root (unless `allowNoRoots`); a `require` selector or a
+ *       seed's target matches nothing; a seed name is unknown. Never accepted.
+ *   V1  tiny scroll box: an element with its own scrollbar that is under
  *       ~240px tall / ~200px wide, or that sits inside another scrolling
  *       area. `actual` carries the box size; `detail` names the scroller it
  *       is nested in.
- *   V2  scroll where none belongs — any element whose computed
- *       overflow-x/y is auto|scroll AND whose content actually overflows
- *       (scrollHeight > clientHeight + 1, or width), that is not tiny and
- *       not nested. One scroller per axis per screen region is the target;
- *       a deliberate scroller (a table wrapper, a board column, a tab
- *       strip) belongs on the CALLER's allow-list, not in here.
- *   V3  vertical / one-letter text — a text-bearing element rendered
- *       narrower than 3ch while holding >3 characters, or whose own text
- *       lays out in more lines than it has words (words broken letter by
- *       letter; hyphen/slash breaks are normal wrapping, not a defect).
- *   V4  page wider than the screen — documentElement.scrollWidth beyond
- *       innerWidth (+1px tolerance). A table wider than the screen may
- *       scroll inside its own wrapper (V1/V2 territory); the page never does.
- *   V5  clipped text — scrollWidth/clientWidth (or height) overflow under
- *       overflow:hidden/clip with no `title` and no aria-label/labelledby:
- *       text cut off with no way to read the rest.
- *   V6  overlap — pairwise overlap of visible interactive elements (>=3px
- *       on both axes AND >=30% of the smaller box), where neither side is
- *       floating in an overlay (dialogs, listbox popovers and menus are
- *       SUPPOSED to float over content; only two overlays that share a root
- *       are compared with each other). Plus a sticky/fixed element covering
- *       content while painting no background of its own (content smears
- *       through a transparent pinned band).
- *   V7  broken controls — under a coarse pointer (or forced with
- *       `touch: true`): interactive elements under 44x44 CSS px (a control
- *       sized through its <label>, wrapped or via label[for], is measured
- *       on the label — the label is the tap target), and text-entry
- *       controls under 16px computed font (iOS zooms on focus).
- *   V12 zero-size parts — an element that is rendered (`checkVisibility()`),
- *       carries content (own text or a rendered element child), yet paints
- *       a 0-wide or 0-tall box.
+ *   V2  scroll where none belongs: any element whose computed overflow-x/y is
+ *       auto|scroll and whose content actually overflows, that is not tiny and
+ *       not nested. A deliberate scroller belongs in the caller's accept list.
+ *   V3  vertical / one-letter text: a text-bearing element narrower than 3ch
+ *       holding more than 3 characters in several words or over several lines,
+ *       or whose own text is broken letter by letter.
+ *   V4  page wider than the screen.
+ *   V5  clipped text: overflow under overflow:hidden/clip with no `title`,
+ *       aria-label or aria-labelledby.
+ *   V6  overlap: two visible controls on top of each other (>=3px on both axes
+ *       and >=30% of the smaller box), unless one floats in an overlay, or one
+ *       is in an opaque pinned (sticky or fixed, with a z-index) band and the
+ *       other scrolls under it. Also a pinned band that paints no background.
+ *   V7  broken controls, on touch: controls under 44x44 CSS px (a control
+ *       sized through its <label> is measured on the label), and text-entry
+ *       controls under 16px font (iOS zooms on focus).
+ *   V12 zero-size parts: rendered, with content, but 0 wide or 0 tall.
  *
- * Not reported, by design:
- *   - sr-only text: position:absolute + ~1px box + overflow:hidden +
- *     clip/clip-path is the accessibility-hidden pattern, not clipped text;
- *   - anything outside a [data-yadad] root (page furniture the component
- *     set does not own), unless you pass `all: true`;
- *   - elements hidden by aria-hidden or checkVisibility().
+ * Not reported: sr-only text; elements outside a [data-yadad] root unless
+ * `all`; elements hidden by aria-hidden or checkVisibility().
  *
- * Call shape (documented for host apps):
  *   const findings = await page.evaluate(auditLayout, {
- *     scope: "main",            // CSS selector for the region (default: body)
- *     exclude: "nav.app-chrome" // skip these elements and their subtree
- *                               // (host chrome that is not the component set)
- *     all: true,                // audit every rendered element, not just
- *                               // those inside a [data-yadad] root
- *     touch: true,              // force the V7 touch rules (default:
- *                               // matchMedia("(pointer: coarse)").matches)
+ *     scope: "main",            // region to audit (default: body)
+ *     exclude: "nav.app-chrome",// skip these and their subtrees
+ *     all: true,                // audit everything, not only yadad parts
+ *     touch: true,              // force V7 (default: a coarse pointer)
+ *     page: "settings",         // your name for this page, copied to findings
+ *     require: ['[data-yadad="board"]'], // must be there, else V0
+ *     allowNoRoots: true,       // a page meant to have no yadad parts
  *     minTap: 44, minInputFont: 16, tinyHeight: 240, tinyWidth: 200,
- *     seeds: [],                // regression seeds, see below
+ *     seeds: [],                // planted regressions, see below
  *   });
- * Each finding is {defect, component, part, selector, text, expected,
- * actual, detail}: `component` is the nearest [data-yadad] root's value,
- * `part` the element's data-part (or its role), `selector` a short path a
- * human can find the element with. An empty array means the region is clean;
- * the CALLER decides what to allow-list (each entry should say why).
  *
- * Regression seeds (option `seeds`, for self-testing this probe — every
- * seeded defect must come back as a finding naming the part):
- *   "tiny-scroll"     board columns become a 120px box (V1)
- *   "panel-scrolls"   a panel body overflows its fixed height (V2)
- *   "one-letter-text" a board card title squeezes to one letter per line (V3)
- *   "page-wide"       a 5000px element forces page overflow (V4)
- *   "clip-label"      field labels clip long text with no title (V5)
- *   "overlap"         two buttons stack on top of each other (V6)
- *   "small-target"    buttons collapse to 20px tall (V7 touch)
- *   "small-input"     text inputs drop to 12px font (V7 touch)
- *   "zero-part"       the count value paints a 0-wide box (V12)
+ * Each finding is {defect, component, part, selector, text, expected, actual,
+ * detail, width, page?}: `component` is the nearest [data-yadad] root's value,
+ * `part` the element's data-part (or role), `width` the layout viewport. Audit
+ * every page of a run first, then call `splitFindings` once on all findings, so
+ * an entry is reported as unused only when nothing anywhere matched it.
  *
- * Seeded styles are injected into <head> and removed again before the call
- * returns, so the same page can be audited again clean.
+ * Seeds plant a regression for the length of the call, to prove the probe
+ * still sees it: "tiny-scroll" (V1), "panel-scrolls" (V2), "one-letter-text"
+ * (V3), "page-wide" (V4), "clip-label" (V5), "overlap" (V6), "small-target"
+ * and "small-input" (V7), "zero-part" (V12), and three that undo a long-word
+ * fix (V2): "button-word-overflow", "panel-title-word", "dialog-body-word".
  */
 
 export type LayoutFinding = {
@@ -95,6 +75,10 @@ export type LayoutFinding = {
   expected: string;
   actual: string;
   detail: string;
+  /** Width of the layout viewport the finding was made at. */
+  width: number;
+  /** The `page` option of the call that made it. */
+  page?: string;
 };
 
 export type LayoutAuditOptions = {
@@ -107,7 +91,55 @@ export type LayoutAuditOptions = {
   tinyHeight?: number;
   tinyWidth?: number;
   seeds?: string[];
+  page?: string;
+  require?: string[];
+  allowNoRoots?: boolean;
 };
+
+/**
+ * One accepted finding. `defect` and `why` are required, and at least one field
+ * other than the widths must narrow it. Every given field has to match. Plain
+ * data, so a list can be a JSON file.
+ */
+export type AcceptEntry = {
+  defect: string;
+  /** Why this is the intended design. */
+  why: string;
+  /** Text the selector contains; with a list, all of them. */
+  selector?: string | string[];
+  /** Regular expression the selector matches. */
+  selectorPattern?: string;
+  component?: string;
+  part?: string;
+  /** Text the finding's text contains. */
+  text?: string;
+  /** Regular expression the finding's `page` matches. */
+  pagePattern?: string;
+  /** Narrowest and widest viewport this applies to, both inclusive. */
+  minWidth?: number;
+  maxWidth?: number;
+};
+
+export type SplitFindings = {
+  /** Findings nothing accepts, then one V0 finding per unused entry. */
+  failures: LayoutFinding[];
+  accepted: LayoutFinding[];
+  /** Entries that matched no finding. */
+  unused: AcceptEntry[];
+};
+
+/** The parts the probe's rules and seeds select by name. */
+export const PROBE_PARTS: ReadonlyArray<{ component: string; part: string }> = [
+  { component: "board", part: "cards" },
+  { component: "button", part: "root" },
+  { component: "count", part: "value" },
+  { component: "dialog", part: "body" },
+  { component: "field-frame", part: "label" },
+  { component: "panel", part: "root" },
+  { component: "panel", part: "title" },
+  { component: "section", part: "title" },
+  { component: "tabs", part: "tab" },
+];
 
 function auditLayout(options?: LayoutAuditOptions): LayoutFinding[] {
   const opts = options || {};
@@ -118,9 +150,19 @@ function auditLayout(options?: LayoutAuditOptions): LayoutFinding[] {
   const tinyWidth = opts.tinyWidth !== undefined ? opts.tinyWidth : 200;
   const seeds = opts.seeds || [];
 
-  const scopeEl: HTMLElement = opts.scope
-    ? (document.querySelector(opts.scope) as HTMLElement | null) || document.body
-    : document.body;
+  const scopeEl = opts.scope ? document.querySelector<HTMLElement>(opts.scope) : document.body;
+  // Under mobile emulation `window.innerWidth` inflates to the overflowing
+  // content width (459 at a 320 viewport), so take the smaller of the two.
+  const screenWidth = Math.min(window.innerWidth, document.documentElement.clientWidth);
+  const stamp = (): { width: number; page?: string } =>
+    opts.page === undefined ? { width: screenWidth } : { width: screenWidth, page: opts.page };
+  const mismatch = (selector: string, expected: string, detail: string): void => {
+    findings.push({ defect: "V0", component: "", part: "", selector, text: "", expected, actual: "not found", detail, ...stamp() });
+  };
+  if (!scopeEl) {
+    mismatch(opts.scope || "", "the scope selector matches an element", "the region to audit is not on this page: wrong page, or renamed");
+    return findings;
+  }
 
   const INTERACTIVE = 'a[href], button, input, select, textarea, summary, [role="button"], [role="tab"], [role="checkbox"], [role="menuitem"], [role="option"], [role="combobox"]';
 
@@ -150,7 +192,7 @@ function auditLayout(options?: LayoutAuditOptions): LayoutFinding[] {
     }
   };
 
-  // A human-locatable name: [data-yadad="x"][data-part="y"] plus the id or a
+  // A human-locatable name: the yadad and part attributes plus the id or a
   // short ancestor chain, plus the element's own text.
   const nameOf = (el: Element): { component: string; part: string; selector: string; text: string } => {
     const root = el.closest("[data-yadad]");
@@ -179,52 +221,86 @@ function auditLayout(options?: LayoutAuditOptions): LayoutFinding[] {
 
   const push = (defect: string, el: Element, expected: string, actual: string, detail: string): void => {
     const n = nameOf(el);
-    findings.push({ defect, ...n, expected, actual, detail });
+    findings.push({ defect, ...n, expected, actual, detail, ...stamp() });
   };
 
   const px = (v: string): number => parseFloat(v) || 0;
 
+  /* ---- what the caller says must be here ---------------------------------- */
+  for (const selector of opts.require || []) {
+    if (!scopeEl.matches(selector) && !scopeEl.querySelector(selector))
+      mismatch(selector, "a required part is on the page", "renamed, removed, or not rendered by these components");
+  }
+
   /* ---- regression seeds (removed again at the end of this call) ---------- */
+  // name -> [the element the seed needs, the CSS that breaks it]
+  const SEEDS: Record<string, [string, string]> = {
+    "tiny-scroll": [
+      '[data-yadad="board"] [data-part="cards"]',
+      '[data-yadad="board"] [data-part="cards"] { max-block-size: 120px !important; overflow-y: auto !important; }',
+    ],
+    "panel-scrolls": [
+      '[data-yadad="panel"][data-part="root"]',
+      '[data-yadad="panel"][data-part="root"] { max-block-size: 300px !important; overflow: auto !important; } [data-yadad="panel"][data-part="root"]::after { content: ""; display: block; block-size: 400px; }',
+    ],
+    "one-letter-text": [
+      '[data-yadad="section"] [data-part="title"]',
+      '[data-yadad="section"] [data-part="title"] { max-inline-size: 1ch !important; min-inline-size: 0 !important; overflow-wrap: anywhere !important; }',
+    ],
+    "page-wide": [
+      'body',
+      "body::before { content: ''; display: block; inline-size: 5000px; block-size: 1px; }",
+    ],
+    "clip-label": [
+      '[data-yadad="field-frame"] [data-part="label"]',
+      '[data-yadad="field-frame"] [data-part="label"] { overflow: hidden !important; inline-size: 40px !important; white-space: nowrap !important; }',
+    ],
+    "overlap": [
+      '[data-yadad="tabs"] [data-part="tab"] + [data-part="tab"]',
+      '[data-yadad="tabs"] [data-part="tab"] + [data-part="tab"] { transform: translateX(-100%); }',
+    ],
+    "small-target": [
+      '[data-yadad="button"]',
+      '[data-yadad="button"] { min-block-size: 20px !important; min-inline-size: 20px !important; padding: 0 2px !important; }',
+    ],
+    "small-input": [
+      '[data-yadad] input:not([type="checkbox"]):not([type="radio"]), [data-yadad] select, [data-yadad] textarea',
+      '[data-yadad] input:not([type="checkbox"]):not([type="radio"]), [data-yadad] select, [data-yadad] textarea { font-size: 12px !important; }',
+    ],
+    "zero-part": [
+      '[data-yadad="count"] [data-part="value"]',
+      '[data-yadad="count"] [data-part="value"] { inline-size: 0 !important; overflow: hidden !important; }',
+    ],
+    "button-word-overflow": [
+      '[data-yadad="button"][data-part="root"]',
+      '[data-yadad="button"][data-part="root"] { overflow-wrap: normal !important; }',
+    ],
+    "panel-title-word": [
+      '[data-yadad="panel"] [data-part="title"]',
+      '[data-yadad="panel"] [data-part="title"] { overflow-wrap: normal !important; }',
+    ],
+    "dialog-body-word": [
+      '[data-yadad="dialog"] [data-part="body"]',
+      '[data-yadad="dialog"] [data-part="body"] { overflow-wrap: normal !important; }',
+    ],
+  };
   const seedSheets: HTMLStyleElement[] = [];
-  const seed = (css: string): void => {
+  for (const name of seeds) {
+    const found = SEEDS[name];
+    if (!found) {
+      mismatch(name, "a known seed name", "no such seed");
+      continue;
+    }
+    const [target, css] = found;
+    if (target !== "body" && !scopeEl.matches(target) && !scopeEl.querySelector(target)) {
+      mismatch(target, `seed ${name} has something to break`, "the part this seed names is not on the page, so the seed proves nothing");
+      continue;
+    }
     const style = document.createElement("style");
     style.textContent = css;
     document.head.appendChild(style);
     seedSheets.push(style);
-  };
-  if (seeds.includes("tiny-scroll"))
-    seed('[data-yadad="board"] [data-part="cards"] { max-block-size: 120px !important; overflow-y: auto !important; }');
-  if (seeds.includes("panel-scrolls"))
-    seed('[data-yadad="panel"][data-part="root"] { max-block-size: 300px !important; overflow: auto !important; } [data-yadad="panel"][data-part="root"]::after { content: ""; display: block; block-size: 400px; }');
-  if (seeds.includes("one-letter-text"))
-    seed('[data-yadad="section"] [data-part="title"] { max-inline-size: 1ch !important; min-inline-size: 0 !important; overflow-wrap: anywhere !important; }');
-  if (seeds.includes("page-wide"))
-    seed("body::before { content: ''; display: block; inline-size: 5000px; block-size: 1px; }");
-  if (seeds.includes("clip-label"))
-    seed('[data-yadad="field-frame"] [data-part="label"] { overflow: hidden !important; inline-size: 40px !important; white-space: nowrap !important; }');
-  if (seeds.includes("overlap"))
-    seed(
-      // transform, not margin: margins shift layout (and the gallery's only
-      // in-scope adjacent [data-yadad=button] pairs sit in column footers or
-      // the excluded table-pagination nav), while translateX(-100%) slides
-      // every tab fully over its predecessor — the probe reads painted
-      // boxes, and this is exactly the stacked-controls defect V6 names.
-      '[data-yadad="tabs"] [data-part="tab"] + [data-part="tab"] { transform: translateX(-100%); }',
-    );
-  if (seeds.includes("small-target"))
-    seed('[data-yadad="button"] { min-block-size: 20px !important; min-inline-size: 20px !important; padding: 0 2px !important; }');
-  if (seeds.includes("small-input"))
-    seed('[data-yadad] input:not([type="checkbox"]):not([type="radio"]), [data-yadad] select, [data-yadad] textarea { font-size: 12px !important; }');
-  if (seeds.includes("zero-part"))
-    seed('[data-yadad="count"] [data-part="value"] { inline-size: 0 !important; overflow: hidden !important; }');
-  // Card 34a regressions: each undoes one stress fix, so the probe must
-  // re-find the defect the fixed CSS prevents.
-  if (seeds.includes("button-word-overflow"))
-    seed('[data-yadad="button"][data-part="root"] { overflow-wrap: normal !important; }');
-  if (seeds.includes("panel-title-word"))
-    seed('[data-yadad="panel"] [data-part="title"] { overflow-wrap: normal !important; }');
-  if (seeds.includes("dialog-body-word"))
-    seed('[data-yadad="dialog"] [data-part="body"] { overflow-wrap: normal !important; }');
+  }
 
   /* ---- collect rendered, non-sr-only elements in scope -------------------- */
   const all: Element[] = [];
@@ -234,24 +310,24 @@ function auditLayout(options?: LayoutAuditOptions): LayoutFinding[] {
     all.push(el);
   }
 
+  if (opts.allowNoRoots !== true && !all.some((el) => el.closest("[data-yadad]"))) {
+    mismatch("html", "rendered [data-yadad] parts to audit", "none here: wrong page, nothing rendered yet, or a page without yadad parts (allowNoRoots)");
+  }
+
   /* ---- V4: page wider than the screen ------------------------------------- */
   {
     const doc = document.documentElement;
-    // Under mobile emulation `window.innerWidth` inflates to the overflowing
-    // content width and the check never fires (measured on card 34a:
-    // innerWidth 459 at a 320 viewport). clientWidth is the layout viewport —
-    // the screen the component was given — so compare against both.
-    const screen = Math.min(window.innerWidth, doc.clientWidth);
-    if (doc.scrollWidth > screen + 1) {
+    if (doc.scrollWidth > screenWidth + 1) {
       findings.push({
         defect: "V4",
         component: "",
         part: "document",
         selector: "html",
         text: "",
-        expected: `scrollWidth <= ${screen}`,
+        expected: `scrollWidth <= ${screenWidth}`,
         actual: `scrollWidth ${doc.scrollWidth}`,
         detail: "the page itself scrolls sideways; a wide table must scroll inside its own wrapper instead",
+        ...stamp(),
       });
     }
   }
@@ -290,55 +366,78 @@ function auditLayout(options?: LayoutAuditOptions): LayoutFinding[] {
   }
 
   /* ---- V3: vertical / one-letter text -------------------------------------- */
-  const chWidth = (el: Element): number => {
-    const probe = document.createElement("span");
-    const cs = getComputedStyle(el);
-    probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${cs.font}`;
-    probe.textContent = "000";
-    (el.parentElement || document.body).appendChild(probe);
-    const w = probe.getBoundingClientRect().width;
-    probe.remove();
-    return w;
-  };
-  for (const el of all) {
-    if (el.closest("svg")) continue;
-    const ownNodes: Text[] = [];
-    let own = "";
-    for (const t of Array.from(el.childNodes)) {
-      if (t.nodeType === 3 && (t.textContent || "").trim()) {
-        ownNodes.push(t as Text);
-        own += t.textContent || " ";
+  {
+    // The width of "000" depends on the font and on the ancestors' transforms
+    // (boxes are measured transformed), so the ruler sits next to the text. All
+    // rulers go in at once and come out after one layout: adding them one at a
+    // time forced a relayout per element and took minutes on a large page.
+    const transforms = (el: Element): string => {
+      const bits: string[] = [];
+      for (let n: Element | null = el; n && n !== document.documentElement; n = n.parentElement) {
+        const t = getComputedStyle(n).transform;
+        if (t && t !== "none") bits.push(t);
       }
-    }
-    own = own.trim();
-    if (own.length <= 3) continue;
-    const tag = el.tagName;
-    if (tag === "CODE" || tag === "PRE") continue;
-    const box = el.getBoundingClientRect();
-    if (box.width < 1 || box.height < 1) continue;
-    const threeCh = chWidth(el);
-    if (box.width < threeCh - 1) {
-      push("V3", el, `text "${own.slice(0, 24)}" needs > 3ch of width`, `${Math.round(box.width)}px < ${Math.round(threeCh)}px (3ch)`, "text squeezed to less than three characters per line");
-      continue;
-    }
-    // Line count of the element's OWN text only (child elements can add
-    // lines legitimately). Break opportunities: whitespace, hyphens, slashes.
-    const tops: number[] = [];
-    for (const t of ownNodes) {
-      const range = document.createRange();
-      range.selectNodeContents(t);
-      for (const r of Array.from(range.getClientRects())) {
-        if (r.height < 1 || r.width < 1) continue;
-        if (!tops.some((x) => Math.abs(x - r.top) < 2)) tops.push(r.top);
+      return bits.join(",");
+    };
+    const candidates: Array<{ el: Element; nodes: Text[]; own: string; box: DOMRect; key: string }> = [];
+    const rulers = new Map<string, HTMLSpanElement>();
+    for (const el of all) {
+      if (el.closest("svg")) continue;
+      const nodes: Text[] = [];
+      let own = "";
+      for (const t of Array.from(el.childNodes)) {
+        if (t.nodeType === 3 && (t.textContent || "").trim()) {
+          nodes.push(t as Text);
+          own += t.textContent || " ";
+        }
       }
+      own = own.trim();
+      if (own.length <= 3) continue;
+      const tag = el.tagName;
+      if (tag === "CODE" || tag === "PRE") continue;
+      const box = el.getBoundingClientRect();
+      if (box.width < 1 || box.height < 1) continue;
+      const font = getComputedStyle(el).font;
+      candidates.push({ el, nodes, own, box, key: `${font}\n${transforms(el)}` });
     }
-    const breaks = own.split(/[\s/\u2010-\u2015\u2026-]+/).filter(Boolean).length;
-    // Flag only when text lays out ~one character per line (a squeezed
-    // column), not when a single over-long word is legitimately broken by
-    // `overflow-wrap`. A word wider than its box wrapping across N lines is
-    // intended; a word losing letters one at a time is the defect.
-    if (tops.length > breaks && tops.length >= own.length * 0.6) {
-      push("V3", el, `at most ${breaks} line(s) for "${own.slice(0, 24)}"`, `${tops.length} lines`, "more lines than words — a word is broken mid-word, letter by letter");
+    for (const c of candidates) {
+      if (rulers.has(c.key)) continue;
+      const ruler = document.createElement("span");
+      ruler.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${getComputedStyle(c.el).font}`;
+      ruler.textContent = "000";
+      (c.el.parentElement || document.body).appendChild(ruler);
+      rulers.set(c.key, ruler);
+    }
+    const widths = new Map<string, number>();
+    for (const [key, ruler] of rulers) widths.set(key, ruler.getBoundingClientRect().width);
+    for (const ruler of rulers.values()) ruler.remove();
+
+    for (const { el, nodes, own, box, key } of candidates) {
+      const threeCh = widths.get(key)!;
+      // Line count of the element's OWN text only (child elements can add
+      // lines legitimately).
+      const tops: number[] = [];
+      for (const t of nodes) {
+        const range = document.createRange();
+        range.selectNodeContents(t);
+        for (const r of Array.from(range.getClientRects())) {
+          if (r.height < 1 || r.width < 1) continue;
+          if (!tops.some((x) => Math.abs(x - r.top) < 2)) tops.push(r.top);
+        }
+      }
+      // A single word of narrow glyphs ("fill", a diff chip) can be under 3ch
+      // and still sit on one line: that is its size, not a squeeze.
+      if (box.width < threeCh - 1 && (/\s/.test(own) || tops.length > 1)) {
+        push("V3", el, `text "${own.slice(0, 24)}" needs > 3ch of width`, `${Math.round(box.width)}px < ${Math.round(threeCh)}px (3ch)`, "text squeezed to less than three characters per line");
+        continue;
+      }
+      // Break opportunities: whitespace, hyphens, slashes. Flag only when the
+      // text lays out about one character per line (a squeezed column), not
+      // when one over-long word is broken by `overflow-wrap`.
+      const breaks = own.split(/[\s/\u2010-\u2015\u2026-]+/).filter(Boolean).length;
+      if (tops.length > breaks && tops.length >= own.length * 0.6) {
+        push("V3", el, `at most ${breaks} line(s) for "${own.slice(0, 24)}"`, `${tops.length} lines`, "more lines than words — a word is broken mid-word, letter by letter");
+      }
     }
   }
 
@@ -414,6 +513,20 @@ function auditLayout(options?: LayoutAuditOptions): LayoutFinding[] {
       boxes.push({ el, x: b.left, y: b.top, w: b.width, h: b.height, overlay: overlayRoot(el) });
     }
     boxes.sort((a, b) => a.y - b.y);
+    // Content scrolls under a pinned header; that is what pinning is. A band
+    // counts when it is sticky or fixed, opaque and given a z-index, and only
+    // against content that is not pinned itself: two bars on each other, or two
+    // stray absolutely placed buttons, are still reported.
+    const pinned = (el: Element): boolean => {
+      for (let n: Element | null = el; n; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (cs.position !== "sticky" && cs.position !== "fixed") continue;
+        const bg = cs.backgroundColor || "";
+        if (!bg || bg === "transparent" || /,\s*0\)$/.test(bg)) continue;
+        if (Number.isFinite(parseFloat(cs.zIndex))) return true;
+      }
+      return false;
+    };
     const seen = new Set<string>();
     for (let i = 0; i < boxes.length; i++) {
       const a = boxes[i]!;
@@ -425,6 +538,7 @@ function auditLayout(options?: LayoutAuditOptions): LayoutFinding[] {
         const oh = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
         if (ow < 3 || oh < 3) continue;
         if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+        if (pinned(a.el) !== pinned(b.el)) continue;
         if (a.el.closest("label") && a.el.closest("label") === b.el.closest("label")) continue;
         const smaller = Math.min(a.w * a.h, b.w * b.h);
         if (ow * oh < smaller * 0.3) continue;
@@ -594,4 +708,75 @@ function auditLayout(options?: LayoutAuditOptions): LayoutFinding[] {
   return findings;
 }
 
-export { auditLayout };
+/**
+ * Sort a run's findings into the ones `accept` covers and failures. An entry
+ * without a reason, with an unknown field or matching by nothing but width
+ * throws; an entry that matched nothing is a failure of its own. Call it once
+ * with every finding of the run.
+ */
+function splitFindings(findings: readonly LayoutFinding[], accept: readonly AcceptEntry[]): SplitFindings {
+  const narrowing = ["selector", "selectorPattern", "component", "part", "text", "pagePattern"];
+  const fields = ["defect", "why", "minWidth", "maxWidth", ...narrowing];
+  const matchers = accept.map((entry, i) => {
+    const fail = (message: string): never => {
+      throw new Error(`accept[${i}] ${message}: ${JSON.stringify(entry)}`);
+    };
+    const e = entry as Record<string, unknown>;
+    const unknown = Object.keys(e).filter((k) => !fields.includes(k));
+    if (unknown.length) fail(`has unknown field(s) ${unknown.join(", ")}`);
+    if (typeof entry.why !== "string" || !entry.why.trim()) fail("needs a `why`");
+    if (typeof entry.defect !== "string" || !entry.defect) fail("needs a `defect`");
+    if (entry.defect === "V0") fail("cannot accept V0, a probe mismatch (fix the page or the options)");
+    const selectors = entry.selector === undefined ? [] : ([] as string[]).concat(entry.selector);
+    if (entry.selector !== undefined && !selectors.length) fail("has an empty selector list");
+    if (selectors.some((x) => !x) || narrowing.some((k) => e[k] === "")) fail("has an empty value, which matches everything");
+    if (!narrowing.some((k) => e[k] !== undefined)) fail(`needs one of ${narrowing.join(", ")}`);
+    const pattern = (source: string | undefined): RegExp | null => {
+      if (source === undefined) return null;
+      try {
+        return new RegExp(source);
+      } catch {
+        return fail("has a pattern that is not a regular expression");
+      }
+    };
+    const selectorPattern = pattern(entry.selectorPattern);
+    const pagePattern = pattern(entry.pagePattern);
+    return (f: LayoutFinding): boolean =>
+      f.defect === entry.defect &&
+      selectors.every((x) => f.selector.includes(x)) &&
+      (!selectorPattern || selectorPattern.test(f.selector)) &&
+      (entry.component === undefined || f.component === entry.component) &&
+      (entry.part === undefined || f.part === entry.part) &&
+      (entry.text === undefined || f.text.includes(entry.text)) &&
+      (!pagePattern || (f.page !== undefined && pagePattern.test(f.page))) &&
+      (entry.minWidth === undefined || f.width >= entry.minWidth) &&
+      (entry.maxWidth === undefined || f.width <= entry.maxWidth);
+  });
+  const used = new Set<number>();
+  const failures: LayoutFinding[] = [];
+  const accepted: LayoutFinding[] = [];
+  for (const f of findings) {
+    const hits = matchers.flatMap((matches, i) => (matches(f) ? [i] : []));
+    for (const i of hits) used.add(i);
+    (hits.length ? accepted : failures).push(f);
+  }
+  const unused: AcceptEntry[] = [];
+  accept.forEach((entry, i) => {
+    if (used.has(i)) return;
+    unused.push(entry);
+    failures.push({
+      defect: "V0",
+      component: "",
+      part: "",
+      selector: `accept[${i}]`,
+      text: entry.why,
+      expected: "every accept entry matches a finding",
+      actual: "matched nothing",
+      detail: JSON.stringify(entry),
+      width: 0,
+    });
+  });
+  return { failures, accepted, unused };
+}
+
+export { auditLayout, splitFindings };

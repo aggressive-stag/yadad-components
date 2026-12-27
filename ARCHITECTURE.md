@@ -148,7 +148,7 @@ flowchart LR
 
 *The gallery and everything that drives it: the checks and the docs capture (checked against `gallery/`, `gallery/check/` and `gallery/shoot.ts` at `e69d2a0`, 2026-11-04).*
 
-The checks are `board-scoped-refocus`, `calendar-phone`, `check-consumers`, `check-phone`, `composer-surfaces`, `confirm-subject`, `contrast`, `done-toggle`, `hidden-column`, `layout-audit` (the shared probe in `probe/layout-probe.ts`), `move-panel-touch`, `pager-registry`, `phone-touch`, `select-labels-axe`, `shared-touch-vars`, `slot-props`, `table-markup`, `tabs-keyboard`, `text-maxlength`, `text-multiline`, `time-tags-phone` and `token-fallback`; see [gallery/README.md](./gallery/README.md).
+The checks are `board-scoped-refocus`, `calendar-phone`, `check-consumers`, `check-phone`, `composer-surfaces`, `confirm-subject`, `contrast`, `done-toggle`, `hidden-column`, `layout-audit` (the published probe, `probe/layout-probe.ts`, over the gallery), `layout-probe`, `probe-package`, `move-panel-touch`, `pager-registry`, `phone-touch`, `select-labels-axe`, `shared-touch-vars`, `slot-props`, `table-markup`, `tabs-keyboard`, `text-maxlength`, `text-multiline`, `time-tags-phone` and `token-fallback`; see [gallery/README.md](./gallery/README.md).
 
 ## 6. Release and peer-range policy
 

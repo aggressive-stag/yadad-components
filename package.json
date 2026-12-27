@@ -132,6 +132,12 @@
       "types": "./dist/sets/base/time/v1/index.d.ts",
       "default": "./dist/sets/base/time/v1/index.js"
     },
+    "./layout-probe": {
+      "@yadad/source": "./probe/layout-probe.ts",
+      "types": "./dist/probe/layout-probe.d.ts",
+      "default": "./dist/probe/layout-probe.js"
+    },
+    "./layout-probe.script.js": "./dist/probe/layout-probe.script.js",
     "./styles.css": "./dist/yadad-components.css",
     "./styles/board.css": "./dist/styles/board.css",
     "./styles/boolean.css": "./dist/styles/boolean.css",
@@ -161,6 +167,7 @@
     "dist",
     "sets",
     "registry",
+    "probe",
     "THEMING.md",
     "CHANGELOG.md",
     "!**/*.test.*",
@@ -175,7 +182,7 @@
     "changeset": "changeset",
     "gallery": "vite --config vite.gallery.config.ts",
     "docs:shots": "node --experimental-strip-types gallery/shoot.ts",
-    "build": "tsc -p tsconfig.build.json && node scripts/build-css.ts",
+    "build": "tsc -p tsconfig.build.json && node scripts/build-probe.ts && node scripts/build-css.ts",
     "typecheck": "tsc && tsc -p scripts/tsconfig.json",
     "test": "vitest run",
     "theming:check": "node scripts/theming.ts check",
