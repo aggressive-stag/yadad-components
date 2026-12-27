@@ -2,6 +2,12 @@
 
 One button for every action: `variant` primary/secondary, `tone` neutral/danger, `disabled`, and `pressed` for the renderer's saved-filter chips (fills from the accent, announces `aria-pressed`).
 
+With `text` (a row action's fixed label, core 0.23.0) the button draws `text` and takes `label` as its accessible name, so it still says which record it is for. A `text` that `label` does not contain is not drawn (the name must hold the visible text); the whole `label` is.
+
+```tsx
+<Button label="Log sets — Squat" text="Log sets" type="button" variant="secondary" disabled={false} />
+```
+
 ```tsx
 <Button label="Save" type="button" variant="primary" disabled={false} />
 ```

@@ -45,3 +45,36 @@ describe("Button pressed (the saved-filter chip toggle, RFC 0009 item 5)", () =>
     expect(button.hasAttribute("aria-pressed")).toBe(false);
   });
 });
+
+describe("Button text (RFC 0013 item 2: a row action's fixed label, still named for its record)", () => {
+  const button = (container: HTMLElement) => container.querySelector("button")!;
+
+  it("draws the text and keeps the label as the accessible name", () => {
+    const { container } = render(<Button {...base} label="Log sets — Squat" text="Log sets" />);
+    expect(button(container).textContent).toBe("Log sets");
+    expect(button(container).getAttribute("aria-label")).toBe("Log sets — Squat");
+  });
+
+  it("draws the label, with no aria-label, when there is no text", () => {
+    const { container } = render(<Button {...base} />);
+    expect(button(container).textContent).toBe("Save");
+    expect(button(container).hasAttribute("aria-label")).toBe(false);
+  });
+
+  it("adds no aria-label when text and label are the same", () => {
+    const { container } = render(<Button {...base} text="Save" />);
+    expect(button(container).hasAttribute("aria-label")).toBe(false);
+  });
+
+  it("accepts a name that holds the text in another case (WCAG 2.5.3 ignores case)", () => {
+    const { container } = render(<Button {...base} label="LOG sets — Squat" text="Log sets" />);
+    expect(button(container).textContent).toBe("Log sets");
+    expect(button(container).getAttribute("aria-label")).toBe("LOG sets — Squat");
+  });
+
+  it.each(["Open", "", "  "])("draws the whole label instead of a text the name does not contain (%j)", (text) => {
+    const { container } = render(<Button {...base} label="Log sets — Squat" text={text} />);
+    expect(button(container).textContent).toBe("Log sets — Squat");
+    expect(button(container).hasAttribute("aria-label")).toBe(false);
+  });
+});
