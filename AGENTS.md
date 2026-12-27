@@ -36,7 +36,7 @@ components/
 You land and release your own work. Nobody reviews or merges it for you.
 
 - Commit straight to `main` and push (`origin` pushes to GitHub and the GitLab mirror together). Run `pnpm typecheck && pnpm test && pnpm build` before pushing. No PRs, no review requests. With several agents at once, use a worktree under `.worktrees/`, rebase on `origin/main` and push `HEAD:main` (fast-forward only, never force-push).
-- **Where the gate runs:** the GitLab job `test` in `.gitlab-ci.yml`, on every push to every branch of the mirror (`https://gitlab.base-camp.dev/yadad/yadad-components`): typecheck, test and the stylesheet build, against the engine's `main`. `release` runs only on `main` and only after `test` is green. GitHub Actions cannot reach the LAN-only registry, so its workflow is switched off (`gh workflow disable CI`, 2026-11-12, owner's decision); the file stays for the day the registry is public. Read results without a token: `curl -s 'https://gitlab.base-camp.dev/api/v4/projects/yadad%2Fyadad-components/pipelines?per_page=3'`, then `.../pipelines/<id>/jobs`. Never retry, cancel or play a job.
+- **Where the gate runs:** the GitLab jobs `test` and `gallery` in `.gitlab-ci.yml`, on every push to every branch of the mirror (`https://gitlab.base-camp.dev/yadad/yadad-components`), against the engine's `main`: `test` is typecheck, test and the stylesheet build; `gallery` is every check in `gallery/check/`, in Chromium, against the built gallery. `release` runs only on `main` and only after both are green. GitHub Actions cannot reach the LAN-only registry, so its workflow is switched off (`gh workflow disable CI`, 2026-11-12, owner's decision); the file stays for the day the registry is public. Read results without a token: `curl -s 'https://gitlab.base-camp.dev/api/v4/projects/yadad%2Fyadad-components/pipelines?per_page=3'`, then `.../pipelines/<id>/jobs`. Never retry, cancel or play a job.
 - `pnpm` may not be on `PATH`; use `corepack pnpm`. Node >= 22.18. `@yadad/core`, `@yadad/theme` and `@yadad/testing` are dev dependencies linked from a sibling `../yadad` checkout (`link:`); install there first, then here. `pnpm test` and `pnpm build:css` also need the theme package built once in the engine checkout: `(cd ../yadad && pnpm install --frozen-lockfile && pnpm exec tsc -b packages/theme)`.
 - `pnpm build` is `tsc -p tsconfig.build.json` plus `scripts/build-css.ts` (emits `dist/yadad-components.css`, exported as `./styles.css`).
 - To release, add a changeset (`pnpm changeset`; patch for fixes, minor for features while pre-1.0), then run `pnpm changeset version` to bump the version and write `CHANGELOG.md`, and commit and push. The GitLab mirror's CI publishes any version the registry does not have yet (`scripts/release/publish.sh`) and skips publishing while changesets are pending.
@@ -58,9 +58,12 @@ Phone tap targets must be at least 44x44 CSS px. 44 px cannot be a literal (leng
 
 ```sh
 pnpm check:gallery                 # starts the gallery, runs every check, one browser at a time
+pnpm build && pnpm check:gallery --built   # what CI runs: against the built gallery and package
 pnpm check:gallery --list           # the check names
 pnpm check:gallery tabs-keyboard    # one check
 ```
+
+CI runs them all in the Playwright image of the `playwright-core` version in `package.json`, so change the two together. A new check must fail, not pass, when the browser cannot start or what it looks for is not on the page.
 
 If the machine's Chromium differs from the one `playwright-core` ships, set `PLAYWRIGHT_EXECUTABLE_PATH=/path/to/chrome-headless-shell`.
 

@@ -2,6 +2,7 @@
  * Run the gallery browser checks (gallery/check/*.ts) one after another.
  *
  *   pnpm check:gallery                  start the gallery, run every check
+ *   pnpm check:gallery --built          the same against the built gallery (what CI does; run `pnpm build` first)
  *   pnpm check:gallery tabs-keyboard    run only the named check(s)
  *   pnpm check:gallery --list           print the check names and exit
  *
@@ -9,7 +10,10 @@
  * something already answers there it is used and left running; otherwise this
  * script starts vite and stops it, by PID, when it ends (also on a failure,
  * SIGINT or SIGTERM). One check, one browser, at a time. A failing check does
- * not stop the later ones; the exit code is non-zero if any failed.
+ * not stop the later ones; the exit code is non-zero if any failed, or if
+ * there is no check to run. With --built the gallery is built (vite build,
+ * into gallery/dist) and served by vite preview; a server already on the port
+ * is then an error, since it is not the build.
  * Set PLAYWRIGHT_EXECUTABLE_PATH to pin the Chromium build.
  */
 import { spawn, type ChildProcess } from "node:child_process";
@@ -23,7 +27,9 @@ const url = process.env.GALLERY_URL ?? "http://localhost:5199/";
 const CHECK_TIMEOUT_MS = 10 * 60_000;
 
 const all = readdirSync(checkDir).filter((f) => f.endsWith(".ts")).map((f) => f.slice(0, -3)).sort();
-const args = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const built = argv.includes("--built");
+const args = argv.filter((a) => a !== "--built");
 if (args.includes("--list")) {
   console.log(all.join("\n"));
   process.exit(0);
@@ -34,6 +40,10 @@ if (unknown.length) {
   process.exit(2);
 }
 const names = args.length ? args : all;
+if (names.length === 0) {
+  console.error(`no checks found in ${checkDir}`);
+  process.exit(1);
+}
 
 let server: ChildProcess | undefined;
 let current: ChildProcess | undefined;
@@ -57,14 +67,28 @@ async function answers(): Promise<boolean> {
   }
 }
 
+const vite = path.join(root, "node_modules", "vite", "bin", "vite.js");
+
+function buildGallery(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    current = spawn(process.execPath, [vite, "build", "--config", "vite.gallery.config.ts", "--logLevel", "warn"], { cwd: root, stdio: "inherit" });
+    current.on("close", (code) => {
+      current = undefined;
+      if (code === 0) resolve();
+      else reject(new Error(`building the gallery failed with code ${code}`));
+    });
+  });
+}
+
 async function ensureGallery(): Promise<void> {
   if (await answers()) {
+    if (built) throw new Error(`something already serves ${url}; --built needs the port free`);
     console.log(`using the gallery already serving at ${url} (left running)`);
     return;
   }
   const port = new URL(url).port || "5199";
-  const vite = path.join(root, "node_modules", "vite", "bin", "vite.js");
-  server = spawn(process.execPath, [vite, "--config", "vite.gallery.config.ts", "--port", port, "--strictPort"], {
+  if (built) await buildGallery();
+  server = spawn(process.execPath, [vite, ...(built ? ["preview"] : []), "--config", "vite.gallery.config.ts", "--port", port, "--strictPort"], {
     cwd: root,
     stdio: "ignore",
   });
