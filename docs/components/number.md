@@ -64,7 +64,7 @@ Without a `step` nothing changes: the bare input, as before. Behavior:
 
 - Each press moves the value by `step`, rounded to the places `step` and the value have (0.1 + 0.2 is 0.3, never 0.30000000000000004) and held inside `min` and `max`.
 - An empty field plus either button starts from `min`, or 0.
-- Holding a button repeats (after 400 ms, every 100 ms). It stops on release, pointer cancel, blur, unmount, or when it reaches a bound.
+- A mouse press steps on press; a touch or pen press steps on release (a tap), so a finger that starts a scroll on a button changes nothing. Holding a button repeats (after 400 ms, every 100 ms), and on touch the first step also waits for that delay. It stops on release, pointer cancel, blur, unmount, or when it reaches a bound.
 - At a bound the button is dimmed and `aria-disabled`, not `disabled`, so focus stays on it instead of dropping to the page.
 - Focus stays on the pressed button. Each button's name carries the label: "Decrease Weight", "Increase Weight".
 - A polite status (`data-part="status"`, visually hidden) announces the new value with its unit ("7.5 kg") after each press; typing is not announced.

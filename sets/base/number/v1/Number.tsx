@@ -9,6 +9,7 @@ export interface NumberStrings {
 
 const HOLD_DELAY_MS = 400;
 const HOLD_INTERVAL_MS = 100;
+const SWALLOW_MS = 50;
 
 /** Decimal places a number needs ("2.5" is 1, "1e-7" is 7). */
 function decimals(n: number): number {
@@ -37,7 +38,13 @@ export function NumberInput({ inputId, field, value, onChange, invalid, describe
   const [announce, setAnnounce] = useState("");
   const latest = useRef({ value, field, onChange });
   latest.current = { value, field, onChange };
-  const timers = useRef<{ delay?: ReturnType<typeof setTimeout> | undefined; every?: ReturnType<typeof setInterval> | undefined; swallowClick: boolean }>({ swallowClick: false });
+  const timers = useRef<{
+    delay?: ReturnType<typeof setTimeout> | undefined;
+    every?: ReturnType<typeof setInterval> | undefined;
+    clear?: ReturnType<typeof setTimeout> | undefined;
+    /** A press already stepped, so the click that follows it must not step again. */
+    swallowClick: boolean;
+  }>({ swallowClick: false });
 
   const stop = useCallback((): void => {
     clearTimeout(timers.current.delay);
@@ -45,58 +52,95 @@ export function NumberInput({ inputId, field, value, onChange, invalid, describe
     timers.current.delay = undefined;
     timers.current.every = undefined;
   }, []);
-  useEffect(() => stop, [stop]);
-
-  const move = useCallback(
-    (direction: 1 | -1): boolean => {
-      const { value: v, field: f, onChange: change } = latest.current;
-      const next = stepValue(v, direction, f);
-      const atBound = v !== undefined && next === v;
-      if (!atBound) {
-        latest.current = { ...latest.current, value: next };
-        change(next);
-        setAnnounce(f.unit !== undefined ? `${next} ${f.unit}` : String(next));
-      }
-      return !atBound;
+  /** Forget a pending swallow: the press ended without a click (cancelled, blurred), or the click came. */
+  const forgetSwallow = useCallback((): void => {
+    clearTimeout(timers.current.clear);
+    timers.current.clear = undefined;
+    timers.current.swallowClick = false;
+  }, []);
+  useEffect(
+    () => () => {
+      stop();
+      forgetSwallow();
     },
-    [],
+    [stop, forgetSwallow],
   );
+
+  const move = useCallback((direction: 1 | -1): boolean => {
+    const { value: v, field: f, onChange: change } = latest.current;
+    const next = stepValue(v, direction, f);
+    const atBound = v !== undefined && next === v;
+    if (!atBound) {
+      latest.current = { ...latest.current, value: next };
+      change(next);
+      setAnnounce(f.unit !== undefined ? `${next} ${f.unit}` : String(next));
+    }
+    return !atBound;
+  }, []);
+
+  const repeat = (direction: 1 | -1): void => {
+    timers.current.delay = setTimeout(() => {
+      timers.current.every = setInterval(() => {
+        if (!move(direction)) stop();
+      }, HOLD_INTERVAL_MS);
+    }, HOLD_DELAY_MS);
+  };
 
   const press = (direction: 1 | -1) => ({
     onPointerDown: (e: PointerEvent<HTMLButtonElement>): void => {
       if (e.button !== 0) return;
       stop();
-      timers.current.swallowClick = true;
+      forgetSwallow();
       // Safari does not focus a button on click; focus stays on the button either way.
-      e.currentTarget.focus();
+      e.currentTarget.focus({ preventScroll: true });
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
         /* not every environment can capture */
       }
-      if (!move(direction)) return;
-      timers.current.delay = setTimeout(() => {
-        timers.current.every = setInterval(() => {
-          if (!move(direction)) stop();
-        }, HOLD_INTERVAL_MS);
-      }, HOLD_DELAY_MS);
+      if (e.pointerType === "touch" || e.pointerType === "pen") {
+        // A finger may be starting a scroll: change nothing until it is clearly a tap (the click
+        // steps on release) or a hold (the first step comes after the hold delay).
+        timers.current.delay = setTimeout(() => {
+          timers.current.swallowClick = true;
+          if (!move(direction)) return;
+          timers.current.every = setInterval(() => {
+            if (!move(direction)) stop();
+          }, HOLD_INTERVAL_MS);
+        }, HOLD_DELAY_MS);
+        return;
+      }
+      // Mouse: step on press, repeat while held.
+      timers.current.swallowClick = true;
+      if (move(direction)) repeat(direction);
     },
-    onPointerUp: stop,
-    onPointerCancel: stop,
+    onPointerUp: (): void => {
+      stop();
+      // The click, if there is one, follows at once; if none comes, do not keep swallowing.
+      if (timers.current.swallowClick) {
+        clearTimeout(timers.current.clear);
+        timers.current.clear = setTimeout(forgetSwallow, SWALLOW_MS);
+      }
+    },
+    onPointerCancel: (): void => {
+      stop();
+      forgetSwallow();
+    },
     onLostPointerCapture: stop,
-    onBlur: stop,
+    onBlur: (): void => {
+      stop();
+      forgetSwallow();
+    },
     onContextMenu: (e: { preventDefault: () => void }): void => e.preventDefault(),
     onClick: (): void => {
-      // A mouse or touch press already moved on pointerdown; this click is the keyboard's.
+      // A mouse press or a touch hold already stepped; this click is its tail.
       if (timers.current.swallowClick) {
-        timers.current.swallowClick = false;
+        forgetSwallow();
         return;
       }
       move(direction);
     },
-    onKeyDown: (): void => {
-      timers.current.swallowClick = false;
-    },
+    onKeyDown: forgetSwallow,
   });
 
   const decrease = (strings?.decrease ?? ((l: string) => `Decrease ${l}`))(field.label);

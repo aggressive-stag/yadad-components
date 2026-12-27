@@ -194,3 +194,68 @@ describe("hold to repeat", () => {
     expect(document.activeElement).toBe(q("increment"));
   });
 });
+
+describe("touch and pen: a scroll must change nothing", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const touch = { button: 0, pointerId: 7, pointerType: "touch" } as const;
+
+  it("pointerdown then pointercancel (a scroll began) leaves the value alone", () => {
+    render(<Host field={{ ...weight, step: 1 }} initial={5} />);
+    fireEvent.pointerDown(q("increment"), touch);
+    act(() => void vi.advanceTimersByTime(100));
+    fireEvent.pointerCancel(q("increment"), { pointerId: 7, pointerType: "touch" });
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(input().value).toBe("5");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("a tap steps exactly once", () => {
+    render(<Host field={{ ...weight, step: 1 }} initial={5} />);
+    fireEvent.pointerDown(q("increment"), touch);
+    fireEvent.pointerUp(q("increment"), { pointerId: 7, pointerType: "touch" });
+    fireEvent.click(q("increment"));
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(input().value).toBe("6");
+  });
+
+  it("a hold repeats after the delay, and its release adds no extra step", () => {
+    render(<Host field={{ ...weight, step: 1 }} initial={0} />);
+    fireEvent.pointerDown(q("increment"), touch);
+    act(() => void vi.advanceTimersByTime(399));
+    expect(input().value).toBe("0");
+    act(() => void vi.advanceTimersByTime(1 + 300));
+    expect(input().value).toBe("4");
+    fireEvent.pointerUp(q("increment"), { pointerId: 7, pointerType: "touch" });
+    fireEvent.click(q("increment"));
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(input().value).toBe("4");
+  });
+});
+
+describe("a press that ends without a click", () => {
+  const mouse = { button: 0, pointerId: 1, pointerType: "mouse" } as const;
+
+  it("cancelled, then a bare click (screen reader, voice control) steps once", () => {
+    render(<Host field={{ ...weight, step: 1 }} initial={0} />);
+    fireEvent.pointerDown(q("increment"), mouse);
+    expect(input().value).toBe("1");
+    fireEvent.pointerCancel(q("increment"), { pointerId: 1, pointerType: "mouse" });
+    fireEvent.click(q("increment"));
+    expect(input().value).toBe("2");
+  });
+
+  it("released off the button (no click), a later bare click steps once", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Host field={{ ...weight, step: 1 }} initial={0} />);
+      fireEvent.pointerDown(q("increment"), mouse);
+      fireEvent.pointerUp(q("increment"), { pointerId: 1, pointerType: "mouse" });
+      act(() => void vi.advanceTimersByTime(200));
+      fireEvent.click(q("increment"));
+      expect(input().value).toBe("2");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
