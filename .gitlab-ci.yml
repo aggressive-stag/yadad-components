@@ -46,6 +46,10 @@ test:
     - pnpm typecheck
     - pnpm test
     - pnpm build:css && test -s dist/yadad-components.css
+    # The oldest engine the peer range allows: install the packed set beside
+    # it, type check, import and draw. Blocking, unlike engine-range below, and
+    # a few seconds: five small packages.
+    - pnpm check:engine --floor --registry "${CI_API_V4_URL}/packages/npm/"
 
 # The other half of the gate: every check in gallery/check/, in Chromium,
 # against the built gallery and the built package. The image's browsers are

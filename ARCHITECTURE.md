@@ -148,11 +148,11 @@ flowchart LR
 
 *The gallery and everything that drives it: the checks and the docs capture (checked against `gallery/`, `gallery/check/` and `gallery/shoot.ts` at `e69d2a0`, 2026-11-04).*
 
-The checks are `board-scoped-refocus`, `calendar-phone`, `check-consumers`, `check-phone`, `composer-surfaces`, `confirm-subject`, `contrast`, `done-toggle`, `hidden-column`, `layout-audit` (the published probe, `probe/layout-probe.ts`, over the gallery), `layout-probe`, `probe-package`, `move-panel-touch`, `pager-registry`, `phone-touch`, `select-labels-axe`, `shared-touch-vars`, `slot-props`, `table-markup`, `tabs-keyboard`, `text-maxlength`, `text-multiline`, `time-tags-phone` and `token-fallback`; see [gallery/README.md](./gallery/README.md).
+The checks are `board-scoped-refocus`, `calendar-phone`, `check-consumers`, `check-phone`, `composer-surfaces`, `confirm-subject`, `contrast`, `done-toggle`, `hidden-column`, `layout-audit` (the published probe, `probe/layout-probe.ts`, over the gallery), `layout-probe`, `probe-package`, `move-panel-touch`, `pager-registry`, `phone-touch`, `real-screens`, `real-screens`, `select-labels-axe`, `shared-touch-vars`, `slot-props`, `table-markup`, `tabs-keyboard`, `text-maxlength`, `text-multiline`, `time-tags-phone` and `token-fallback`; see [gallery/README.md](./gallery/README.md).
 
 ## 6. Release and peer-range policy
 
-`peerDependencies["@yadad/core"]` is `>=0.10.0 <1.0.0`. A new core minor therefore needs no components release unless a feature needs it; the README Compatibility section lists the per-feature minimums. A core 1.0 is outside the range and needs a deliberate change here.
+`peerDependencies["@yadad/core"]` is `>=0.16.0 <1.0.0`; `check:engine` proves the lower bound in CI's `test` job and the newest version in `engine-range`. A new core minor therefore needs no components release unless a feature needs it; the README Compatibility section lists the per-feature minimums. A core 1.0 is outside the range and needs a deliberate change here.
 
 ```mermaid
 flowchart LR

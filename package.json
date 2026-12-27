@@ -193,7 +193,7 @@
     "build:css": "node scripts/build-css.ts"
   },
   "peerDependencies": {
-    "@yadad/core": ">=0.10.0 <1.0.0",
+    "@yadad/core": ">=0.16.0 <1.0.0",
     "react": "^19.3.0"
   },
   "devDependencies": {
