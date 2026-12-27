@@ -24,6 +24,39 @@
     cursor: pointer;
   }
 
+  /* Touch (card 57): the painted box keeps its size and the area that takes
+     the tap grows to the set's tap target around it (44px at the default
+     tokens), as an empty ::after. A press on it is a press on the box, so
+     nothing moves on screen. --yadad-boolean-tap: that area's side. An engine
+     that draws no pseudo-elements on an input keeps the box as its target,
+     beside the label. */
+  @media (pointer: coarse) {
+    [data-yadad="boolean"][data-part="input"] {
+      position: relative;
+    }
+
+    [data-yadad="boolean"][data-part="input"]::after {
+      content: "";
+      position: absolute;
+      inset: calc(
+        (var(--_yadad-check-size) - var(--yadad-boolean-tap, var(--yadad-touch-tap, calc(var(--yadad-space-4) * 2 + var(--yadad-space-3))))) / 2 - var(--_yadad-check-border-width)
+      );
+    }
+
+    /* A table cell has no label and, between two rows, only its padding:
+       without this margin the areas of the two boxes would overlap and a tap
+       near the edge would tick the wrong row. */
+    [data-part="cell"] > [data-yadad="boolean"][data-part="input"] {
+      margin-block: max(0%, calc((var(--yadad-boolean-tap, var(--yadad-touch-tap, calc(var(--yadad-space-4) * 2 + var(--yadad-space-3)))) - var(--_yadad-check-size)) / 2 - var(--yadad-space-2)));
+    }
+
+    /* In the stacked table the cell is a row beside its column label; with a
+       margin, baseline alignment would leave the box above that label. */
+    [data-part="cell"]:has(> [data-yadad="boolean"][data-part="input"]) {
+      align-items: center;
+    }
+  }
+
   [data-yadad="boolean"][data-part="input"][aria-invalid="true"] {
     outline: 1px solid var(--yadad-boolean-border-invalid, var(--yadad-color-danger));
   }

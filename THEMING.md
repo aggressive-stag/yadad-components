@@ -186,9 +186,10 @@ A single on/off field, rendered as a checkbox.
 - `--yadad-boolean-size` — box size; when unset the box follows `--yadad-check-size`, and when neither is set it keeps this component's thumb-sized default (a checklist's box is the row's tap target); default: `var(--yadad-check-size, calc(var(--yadad-space-4) * 1.5))` (token-derived: `--yadad-space-4`)
 - `--yadad-boolean-accent` — accent color; default: `var(--yadad-check-on, var(--yadad-color-accent))` (token-derived: `--yadad-color-accent`)
 - `--yadad-boolean-focus` — focus-ring color; default: `var(--yadad-check-focus, var(--yadad-color-accent))` (token-derived: `--yadad-color-accent`)
+- `--yadad-boolean-tap` — side of the area around the box that takes a tap on a touch screen (the box itself keeps its size); default: `var(--yadad-touch-tap, calc(var(--yadad-space-4) * 2 + var(--yadad-space-3)))` (token-derived: `--yadad-space-3`, `--yadad-space-4`)
 - `--yadad-boolean-border-invalid` — border color when invalid; default: token `--yadad-color-danger` (error / danger text and borders)
 
-**Theme tokens it reads:** `--yadad-color-accent`, `--yadad-color-danger`, `--yadad-space-4`
+**Theme tokens it reads:** `--yadad-color-accent`, `--yadad-color-danger`, `--yadad-space-2`, `--yadad-space-3`, `--yadad-space-4`
 
 ### button
 
@@ -500,6 +501,7 @@ A modal dialog: the renderer builds the content, the component owns the modal be
 - `--yadad-dialog-header-padding` — header padding; default: `var(--yadad-space-2) var(--yadad-space-3)` (token-derived: `--yadad-space-2`, `--yadad-space-3`)
 - `--yadad-dialog-header-border-width` — header separator width; default: `1px`
 - `--yadad-dialog-header-border` — header separator color; default: token `--yadad-color-border` (borders and dividers)
+- `--yadad-dialog-title-min-width` — the width the title keeps beside the close control; with less room it takes the line below; default: `calc(var(--yadad-space-4) * 6)` (token-derived: `--yadad-space-4`)
 - `--yadad-dialog-title-font-size` — title font size; default: token `--yadad-font-size-md` (base text (inputs, body, tab labels))
 - `--yadad-dialog-close-tap` — close control tap target (width and height); default: `var(--yadad-touch-tap, calc(var(--yadad-space-4) * 2 + var(--yadad-space-3)))` (token-derived: `--yadad-space-3`, `--yadad-space-4`)
 - `--yadad-dialog-close-color` — close control colour; default: token `--yadad-color-text-muted` (secondary / muted text (labels, captions, empty states))
@@ -507,6 +509,7 @@ A modal dialog: the renderer builds the content, the component owns the modal be
 - `--yadad-dialog-close-radius` — close control corner radius; default: token `--yadad-radius-sm` (small corner radius (inputs, buttons, chips))
 - `--yadad-dialog-close-focus` — close control focus-ring colour; default: token `--yadad-color-accent` (brand / primary accent — links, focus ring, selected state)
 - `--yadad-dialog-body-padding` — body padding; default: token `--yadad-space-3` (spacing scale, step 3)
+- `--yadad-dialog-actions-gap` — space above a button that follows another block in the body; default: token `--yadad-space-2` (spacing scale, step 2)
 - `--yadad-dialog-subject-margin` — margin around the confirm subject line; default: `var(--yadad-space-2) 0` (token-derived: `--yadad-space-2`)
 - `--yadad-dialog-subject-color` — confirm subject line text color; default: token `--yadad-color-text` (main text color)
 - `--yadad-dialog-subject-font-size` — confirm subject line font size; default: token `--yadad-font-size-md` (base text (inputs, body, tab labels))

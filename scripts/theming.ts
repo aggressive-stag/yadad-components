@@ -469,7 +469,7 @@ const VAR_DESCRIPTION: Record<string, string> = {
   "dialog-subject-margin": "margin around the confirm subject line", "dialog-subject-color": "confirm subject line text color",
   "dialog-subject-font-size": "confirm subject line font size", "dialog-subject-font-weight": "confirm subject line font weight",
   "dialog-backdrop": "backdrop colour (top layer only)", "dialog-backdrop-opacity": "backdrop opacity (top layer only)",
-  "dialog-shadow": "drop shadow under the dialog box", "dialog-close-tap": "close control tap target (width and height)",
+  "dialog-title-min-width": "the width the title keeps beside the close control; with less room it takes the line below", "dialog-actions-gap": "space above a button that follows another block in the body", "dialog-shadow": "drop shadow under the dialog box", "dialog-close-tap": "close control tap target (width and height)",
   // board
   "board-column-width": "inline size of a column",
   "board-column-max-height": "tallest a column's card list gets before it scrolls",
@@ -577,6 +577,7 @@ const VAR_DESCRIPTION: Record<string, string> = {
   "slot-6": "colour slot 6 (categorical entry/legend color)",
   "slot-7": "colour slot 7 (categorical entry/legend color)",
   // boolean
+  "boolean-tap": "side of the area around the box that takes a tap on a touch screen (the box itself keeps its size)",
   "boolean-size": "box size; when unset the box follows `--yadad-check-size`, and when neither is set it keeps this component's thumb-sized default (a checklist's box is the row's tap target)",
   "composer-chip-gap": "gap between saved-filter chips in the chip row",
   "composer-chip-radius": "corner radius of a saved-filter chip (pill by default)",

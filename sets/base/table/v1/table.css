@@ -167,6 +167,14 @@
       display: block;
     }
 
+    /* A caption left as a table-caption gets a table box of its own inside the
+       block table, only as wide as its longest word: a two-word title broke in
+       two with the whole row free beside it. */
+    :where([data-yadad="table"]) :where([data-part="caption"]) {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+
     :where([data-yadad="table"]) :where(thead) :where(tr) {
       display: flex;
       flex-wrap: wrap;
