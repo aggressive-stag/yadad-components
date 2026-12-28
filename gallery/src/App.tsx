@@ -666,6 +666,50 @@ function TableSortStates(): ReactNode {
 }
 
 /**
+ * Card 52 (RFC 0013 item 5): a grouped table. The engine sends `groups` —
+ * one entry per group, in order, covering every row — and the table draws
+ * one `tbody` per group headed by a `th scope="rowgroup"`. The first group
+ * continued from the page before, so its heading carries "(continued)".
+ * The phone frame shows the same table stacked: the heading stays a band
+ * above the group's cards.
+ */
+function TableGroupStates(): ReactNode {
+  const rows = [
+    { id: "gr1", cells: ["2026-10-05", "100 kg"] },
+    { id: "gr2", cells: ["2026-10-05", "95 kg"] },
+    { id: "gr3", cells: ["2026-10-04", "90 kg"] },
+    { id: "gr4", cells: ["2026-10-04", "85 kg"] },
+    { id: "gr5", cells: ["2026-10-03", "80 kg"] },
+  ];
+  const groups = [
+    { id: "day-10-05", heading: "Sunday 2026-10-05", firstRow: 0, continued: true },
+    { id: "day-10-04", heading: "Saturday 2026-10-04", firstRow: 2, continued: false },
+    { id: "day-10-03", heading: "Friday 2026-10-03", firstRow: 4, continued: false },
+  ];
+  // headerIds carry the state prefix: the phone frame draws the same table a
+  // second time on one page, and two tables must not share header ids.
+  const table = (idPrefix: string): ReactNode => (
+    <Table
+      caption="Sets (grouped by day)"
+      columns={[
+        { id: "day", headerId: `${idPrefix}-col-day`, label: "Day", sortable: true },
+        { id: "weight", headerId: `${idPrefix}-col-weight`, label: "Weight", sortable: true },
+      ]}
+      rows={rows}
+      onSort={() => {}}
+      empty="No sets"
+      groups={groups}
+    />
+  );
+  return (
+    <>
+      {state("table-groups", "grouped table (RFC 0013 item 5): one tbody per group headed by a row-group header; the first group continued from the page before carries “(continued)”", table("g-groups"))}
+      {state("table-groups-phone", "the same grouped table in a 320px frame: headings stay, rows stack as cards", <div className="phone-frame" style={{ inlineSize: "320px" }}>{table("g-groups-phone")}</div>)}
+    </>
+  );
+}
+
+/**
  * Card 41: a table whose columns compete for width, with a Button in the last
  * cell and tag chips in another. `overflow-wrap: anywhere` once lowered their
  * minimum width to one character, so the browser squeezed "Edit" and the chips
@@ -1856,6 +1900,7 @@ export default function App(): ReactNode {
           {state("table-loading", "loading: skeleton rows hold the column geometry (card 15e)", <TableState caption="Sets (loading)" idPrefix="g-load" loading />)}
           {state("table-many-rows-long-text", "many rows and long cell text", <TableState caption="Sets (many rows)" many idPrefix="g-many" />)}
           <TableSortStates />
+          <TableGroupStates />
           <TableActionsStates />
           <TableSqueezeStates />
         </section>

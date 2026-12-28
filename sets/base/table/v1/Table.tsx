@@ -1,6 +1,6 @@
 "use client";
 
-import type { RecordActionItem, TableProps } from "@yadad/core";
+import type { RecordActionItem, TableProps, TableRow } from "@yadad/core";
 import { useEffect, useId, useState } from "react";
 import { Menu } from "../../../internal/menu/v1/index.js";
 import { Skeleton } from "../../../internal/skeleton/v1/index.js";
@@ -156,12 +156,39 @@ const ACTIONS_COLUMN_ID = "_actions";
  * labelled by its column via data-label; explicit roles keep the table
  * semantics when the CSS display type is no longer table. Rows with `actions`
  * gain a last column headed `actionsLabel` ("Actions") of action buttons
- * (RFC 0007; see RowActions for the phone menu). Plain DOM for now;
- * virtualization arrives with a later version.
+ * (RFC 0007; see RowActions for the phone menu). A grouped table (RFC 0013
+ * item 5) draws one `tbody` per `groups` entry, each headed by a
+ * `th scope="rowgroup"` with the group's heading and "(continued)" when the
+ * group carried over from the page before; without `groups` the table is
+ * flat, as before. Plain DOM for now; virtualization arrives with a later
+ * version.
  */
-export function Table({ caption, columns, rows, onSort, empty, actionsLabel, strings = {}, loading = false, skeletonRows = 5 }: TableProps<ReactNode> & { strings?: TableStrings; loading?: boolean; skeletonRows?: number }): ReactNode {
+export function Table({ caption, columns, rows, onSort, empty, actionsLabel, groups, strings = {}, loading = false, skeletonRows = 5 }: TableProps<ReactNode> & { strings?: TableStrings; loading?: boolean; skeletonRows?: number }): ReactNode {
   const base = useId();
   const hasActions = rows.some((row) => row.actions !== undefined && row.actions.length > 0);
+  const columnCount = columns.length + (hasActions ? 1 : 0);
+  // The engine sends `groups` in order, covering every row, when the table
+  // groups (RFC 0013 item 5). A group runs to the next group's `firstRow`,
+  // or to the last row. Loading and the empty state keep their flat shape.
+  const grouped = !loading && rows.length > 0 && groups !== undefined && groups.length > 0;
+
+  // `r` is the row's index in the whole table, not in its group: the actions
+  // cell's id must stay unique across the page's tbodys.
+  const renderRow = (row: TableRow<ReactNode>, r: number): ReactNode => (
+    <tr key={row.id} role="row" data-yadad-row={row.id} data-part="row">
+      {row.cells.map((cell, i) => (
+        <td key={columns[i]?.id ?? i} {...(i === 0 && hasActions ? { id: `${base}-row${r}` } : {})} role="cell" data-label={columns[i]?.label} data-part="cell" data-column-id={columns[i]?.id}>
+          {cell}
+        </td>
+      ))}
+      {hasActions ? (
+        <td role="cell" data-label={actionsLabel ?? "Actions"} data-part="cell" data-col="actions" data-column-id={ACTIONS_COLUMN_ID}>
+          {row.actions && row.actions.length > 0 ? <RowActions actions={row.actions} caption={caption} nameCellId={`${base}-row${r}`} strings={strings} /> : null}
+        </td>
+      ) : null}
+    </tr>
+  );
+
   return (
     <div data-yadad="table" data-part="root">
       <table data-part="table" role="table">
@@ -190,44 +217,49 @@ export function Table({ caption, columns, rows, onSort, empty, actionsLabel, str
             ) : null}
           </tr>
         </thead>
-        <tbody role="rowgroup">
-          {loading ? (
-            // Loading holds the shape (card 15e): skeleton rows inside the
-            // real table, so column geometry is the real columns' and the
-            // arriving content does not jump. `empty` keeps its meaning of
-            // *loaded with zero rows* — it never doubles as loading.
-            Array.from({ length: Math.max(0, skeletonRows) }, (_, r) => (
-              <tr key={`skeleton-${r}`} role="row" data-part="skeleton-row">
-                {Array.from({ length: columns.length + (hasActions ? 1 : 0) }, (_, c) => (
-                  <td key={columns[c]?.id ?? c} role="cell" data-label={columns[c]?.label} data-part="cell" data-column-id={columns[c]?.id ?? (c === columns.length && hasActions ? ACTIONS_COLUMN_ID : undefined)}>
-                    <Skeleton width={c === 0 ? "70%" : `${50 + ((r * 13 + c * 29) % 40)}%`} height="1em" />
+        {grouped && groups
+          ? groups.map((group, gi) => {
+              const next = gi + 1 < groups.length ? groups[gi + 1] : undefined;
+              const end = next ? next.firstRow : rows.length;
+              return (
+                <tbody key={group.id} role="rowgroup" data-part="group" data-group-id={group.id}>
+                  <tr role="row" data-part="group-row">
+                    <th scope="rowgroup" colSpan={columnCount} data-part="group-header" data-group-id={group.id}>
+                      {group.heading}
+                      {group.continued ? <span data-part="continued"> (continued)</span> : null}
+                    </th>
+                  </tr>
+                  {rows.slice(group.firstRow, end).map((row, i) => renderRow(row, group.firstRow + i))}
+                </tbody>
+              );
+            })
+          : (
+            <tbody role="rowgroup">
+              {loading ? (
+                // Loading holds the shape (card 15e): skeleton rows inside the
+                // real table, so column geometry is the real columns' and the
+                // arriving content does not jump. `empty` keeps its meaning of
+                // *loaded with zero rows* — it never doubles as loading.
+                Array.from({ length: Math.max(0, skeletonRows) }, (_, r) => (
+                  <tr key={`skeleton-${r}`} role="row" data-part="skeleton-row">
+                    {Array.from({ length: columnCount }, (_, c) => (
+                      <td key={columns[c]?.id ?? c} role="cell" data-label={columns[c]?.label} data-part="cell" data-column-id={columns[c]?.id ?? (c === columns.length && hasActions ? ACTIONS_COLUMN_ID : undefined)}>
+                        <Skeleton width={c === 0 ? "70%" : `${50 + ((r * 13 + c * 29) % 40)}%`} height="1em" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              ) : rows.length === 0 ? (
+                <tr role="row">
+                  <td colSpan={columnCount} role="cell" data-part="empty">
+                    {empty}
                   </td>
-                ))}
-              </tr>
-            ))
-          ) : rows.length === 0 ? (
-            <tr role="row">
-              <td colSpan={columns.length + (hasActions ? 1 : 0)} role="cell" data-part="empty">
-                {empty}
-              </td>
-            </tr>
-          ) : (
-            rows.map((row, r) => (
-              <tr key={row.id} role="row" data-yadad-row={row.id} data-part="row">
-                {row.cells.map((cell, i) => (
-                  <td key={columns[i]?.id ?? i} {...(i === 0 && hasActions ? { id: `${base}-row${r}` } : {})} role="cell" data-label={columns[i]?.label} data-part="cell" data-column-id={columns[i]?.id}>
-                    {cell}
-                  </td>
-                ))}
-                {hasActions ? (
-                  <td role="cell" data-label={actionsLabel ?? "Actions"} data-part="cell" data-col="actions" data-column-id={ACTIONS_COLUMN_ID}>
-                    {row.actions && row.actions.length > 0 ? <RowActions actions={row.actions} caption={caption} nameCellId={`${base}-row${r}`} strings={strings} /> : null}
-                  </td>
-                ) : null}
-              </tr>
-            ))
+                </tr>
+              ) : (
+                rows.map((row, r) => renderRow(row, r))
+              )}
+            </tbody>
           )}
-        </tbody>
       </table>
     </div>
   );

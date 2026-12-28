@@ -1,7 +1,10 @@
 /* table/v1. Override any --yadad-table-* variable or the underlying tokens.
    --yadad-table-sort-tap: minimum height of a sortable column header, the
    tap target on a phone; token-derived: 2x space-4 plus space-3 is 44px at
-   the default tokens and doubles to 88px at 200% text. */
+   the default tokens and doubles to 88px at 200% text.
+   --yadad-table-group-background: the band behind a grouped table's row-group
+   heading (RFC 0013 item 5); defaults to the same surface as the column
+   headers. */
 @layer yadad.components {
   :where([data-yadad="table"][data-part="root"]) {
     overflow-x: auto;
@@ -25,7 +28,7 @@
     font-weight: 600;
   }
 
-  :where([data-yadad="table"]) :where([data-part="header"], [data-part="cell"], [data-part="empty"]) {
+  :where([data-yadad="table"]) :where([data-part="header"], [data-part="cell"], [data-part="empty"], [data-part="group-header"]) {
     padding: var(--yadad-table-cell-padding, var(--yadad-space-2) var(--yadad-space-3));
     border-block-end: 1px solid var(--yadad-table-border, var(--yadad-color-border));
     text-align: start;
@@ -35,6 +38,22 @@
   :where([data-yadad="table"]) :where([data-part="header"]) {
     background: var(--yadad-table-header-background, var(--yadad-color-surface));
     font-weight: 600;
+  }
+
+  /* Grouped tables (RFC 0013 item 5): the row-group heading is a band of its
+     own above the group's rows, on the same surface as the column headers, so
+     a carried-over group reads as a heading and not as a row. */
+  :where([data-yadad="table"]) :where([data-part="group-header"]) {
+    background: var(--yadad-table-group-background, var(--yadad-color-surface));
+    font-weight: 600;
+  }
+
+  /* "(continued)" is a marker, not part of the heading's words: muted and
+     light so the group's own name stays what a screen reader and the eye
+     land on first. */
+  :where([data-yadad="table"]) :where([data-part="continued"]) {
+    color: var(--yadad-table-empty-color, var(--yadad-color-text-muted));
+    font-weight: 400;
   }
 
   :where([data-yadad="table"]) :where([data-part="sort"]) {
@@ -163,8 +182,19 @@
      table elements and roles stay in the DOM. The header row stays as a strip
      of sort buttons; headers without a button are hidden visually only. */
   @container (max-width: 50ch) {
-    :where([data-yadad="table"]) :where([data-part="table"], thead, tbody, tr, [data-part="header"], [data-part="cell"], [data-part="empty"]) {
+    :where([data-yadad="table"]) :where([data-part="table"], thead, tbody, tr, [data-part="header"], [data-part="cell"], [data-part="empty"], [data-part="group-header"]) {
       display: block;
+    }
+
+    /* A grouped table (RFC 0013 item 5) keeps its headings on the phone: the
+       group heading is a band above the group's cards, and the space above it
+       separates one group's cards from the next heading. */
+    :where([data-yadad="table"]) :where([data-part="group-row"]) {
+      margin-block-start: var(--yadad-space-4);
+    }
+
+    :where([data-yadad="table"]) :where([data-part="group-header"]) {
+      border-block-end: 0;
     }
 
     /* A caption left as a table-caption gets a table box of its own inside the
