@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import type { RecordActionItem, TableColumnHeader } from "@yadad/core";
+import type { RecordActionItem, TableColumnHeader, TableRowGroup } from "@yadad/core";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Table } from "../sets/base/table/v1/Table.js";
 
@@ -164,5 +165,79 @@ describe("data-column-id (card 42)", () => {
   it("skeleton rows carry it too", () => {
     const { container } = render(<Table caption="c" columns={cols} rows={[]} onSort={() => {}} empty="none" loading skeletonRows={2} />);
     expect(container.querySelectorAll('td[data-column-id="title"]').length).toBe(2);
+  });
+});
+
+describe("groups (RFC 0013 item 5)", () => {
+  const grouped = [
+    { id: "r1", cells: ["2026-01-01", "Ann"] },
+    { id: "r2", cells: ["2026-01-01", "Bob"] },
+    { id: "r3", cells: ["2026-01-02", "Ann"] },
+  ];
+  const twoGroups: TableRowGroup<string>[] = [
+    { id: "g1", heading: "2026-01-01", firstRow: 0, continued: false },
+    { id: "g2", heading: "2026-01-02", firstRow: 2, continued: false },
+  ];
+
+  it("draws one tbody per group, each headed by a th scope=rowgroup as its first row", () => {
+    const { container } = render(<Table caption="c" columns={columns} rows={grouped} onSort={() => {}} empty="none" groups={twoGroups} />);
+    const bodies = [...container.querySelectorAll("tbody")];
+    expect(bodies.length).toBe(2);
+    // the header is the first row of its own tbody, and spans the whole table
+    const headers = bodies.map((b) => b.querySelector('tr:first-child th[scope="rowgroup"]'));
+    expect(headers[0]?.textContent).toContain("2026-01-01");
+    expect(headers[1]?.textContent).toContain("2026-01-02");
+    expect(headers[0]?.getAttribute("colspan")).toBe("2");
+    // every row lands under its own group
+    expect([...bodies[0]!.querySelectorAll("tr[data-yadad-row]")].map((r) => r.getAttribute("data-yadad-row"))).toEqual(["r1", "r2"]);
+    expect([...bodies[1]!.querySelectorAll("tr[data-yadad-row]")].map((r) => r.getAttribute("data-yadad-row"))).toEqual(["r3"]);
+  });
+
+  it("marks a carried-over group (continued), and only that group", () => {
+    const carried: TableRowGroup<string>[] = [
+      { id: "g0", heading: "2026-01-01", firstRow: 0, continued: true },
+      { id: "g1", heading: "2026-01-02", firstRow: 2, continued: false },
+    ];
+    const { container } = render(<Table caption="c" columns={columns} rows={grouped} onSort={() => {}} empty="none" groups={carried} />);
+    const headers = [...container.querySelectorAll('th[scope="rowgroup"]')];
+    expect(headers[0]?.textContent).toContain("(continued)");
+    expect(headers[1]?.textContent).not.toContain("(continued)");
+  });
+
+  it("a page with one group: one tbody, one header, every row under it", () => {
+    const one: TableRowGroup<string>[] = [{ id: "g0", heading: "All sets", firstRow: 0, continued: false }];
+    const { container } = render(<Table caption="c" columns={columns} rows={grouped} onSort={() => {}} empty="none" groups={one} />);
+    const bodies = [...container.querySelectorAll("tbody")];
+    expect(bodies.length).toBe(1);
+    expect(bodies[0]?.querySelector('tr:first-child th[scope="rowgroup"]')?.textContent).toContain("All sets");
+    expect(bodies[0]?.querySelectorAll("tr[data-yadad-row]").length).toBe(3);
+  });
+
+  it("every row its own group: one tbody and header per row", () => {
+    const each: TableRowGroup<string>[] = grouped.map((r, i) => ({ id: `g${i}`, heading: r.cells[1] as string, firstRow: i, continued: false }));
+    const { container } = render(<Table caption="c" columns={columns} rows={grouped} onSort={() => {}} empty="none" groups={each} />);
+    const bodies = [...container.querySelectorAll("tbody")];
+    expect(bodies.length).toBe(3);
+    expect(bodies.map((b) => b.querySelector('tr:first-child th[scope="rowgroup"]')?.textContent)).toEqual(["Ann", "Bob", "Ann"]);
+    expect(bodies.every((b) => b.querySelectorAll("tr[data-yadad-row]").length === 1)).toBe(true);
+  });
+
+  it("draws the heading as given, not as a string", () => {
+    const node: TableRowGroup<ReactNode>[] = [{ id: "g0", heading: <em>Bench press</em>, firstRow: 0, continued: false }];
+    const { container } = render(<Table caption="c" columns={columns} rows={[{ id: "r1", cells: ["a", "b"] }]} onSort={() => {}} empty="none" groups={node} />);
+    expect(container.querySelector('th[scope="rowgroup"] em')?.textContent).toBe("Bench press");
+  });
+
+  it("the header spans the actions column too when a row has actions", () => {
+    const { container } = render(
+      <Table caption="c" columns={columns} rows={[{ id: "r1", cells: ["a", "b"], actions: [action()] }]} onSort={() => {}} empty="none" groups={[{ id: "g0", heading: "g", firstRow: 0, continued: false }]} />,
+    );
+    expect(container.querySelector('th[scope="rowgroup"]')?.getAttribute("colspan")).toBe("3");
+  });
+
+  it("without groups the table stays flat: one tbody, no row-group header", () => {
+    const { container } = render(<Table caption="c" columns={columns} rows={grouped} onSort={() => {}} empty="none" />);
+    expect(container.querySelectorAll("tbody").length).toBe(1);
+    expect(container.querySelector('th[scope="rowgroup"]')).toBeNull();
   });
 });
