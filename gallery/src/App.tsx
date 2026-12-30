@@ -10,7 +10,7 @@
  */
 import { darkTheme, lightTheme, themeToCss, type Theme } from "@yadad/theme";
 import { optionValue } from "@yadad/core";
-import type { BoardCard, BoardColumn, CalendarDayProps, CalendarEntry, CalendarMode, DocumentError, FieldDisplayExtras, FieldDisplayProps, FieldInputExtras, FieldInputProps, FieldType, FieldValueTypes, SelectField } from "@yadad/core";
+import type { BoardCard, BoardColumn, CalendarDayProps, CalendarEntry, CalendarMode, DocumentError, FieldDisplayExtras, FieldDisplayProps, FieldInputExtras, FieldInputProps, FieldType, FieldValueTypes, NumberField, SelectField } from "@yadad/core";
 import { useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { baseRegistry } from "../../registry/base.js";
@@ -327,6 +327,52 @@ function NumberStates(): ReactNode {
       {state("number-steppers-no-step", "no step: no buttons", <Framed id="g-number-nostep" label={{ id: "weight", type: "number", label: "Weight", unit: "kg" }.label}><Input inputId="g-number-nostep" field={{ id: "weight", type: "number", label: "Weight", unit: "kg" }} value={102.5} {...common} /></Framed>)}
       {state("number-steppers-readonly", "read-only: no buttons", <Framed id="g-number-ro" label={{ ...field, readOnly: true }.label}><Input inputId="g-number-ro" field={{ ...field, readOnly: true }} value={102.5} {...common} /></Framed>)}
       {state("number-steppers-cell", "in a table cell (named by its column header): no buttons", <div style={{ inlineSize: "7rem" }}><span id="g-number-col" hidden>Weight</span><Input inputId="g-number-cell" field={field} value={102.5} labelledBy="g-number-col" {...common} /></div>)}
+    </section>
+  );
+}
+
+/** The gallery's own small duration parse and format, for the demo below; the engine's are @yadad/runtime's parseNumberText and numberInputText. */
+function durationText(seconds: number): string {
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+function parseDuration(text: string): number | undefined {
+  const m = /^(\d+):([0-5]\d)(?::([0-5]\d))?$/.exec(text.trim());
+  if (m === null) return undefined;
+  const [, a, b, c] = m;
+  return c === undefined ? Number(a) * 60 + Number(b) : Number(a) * 3600 + Number(b) * 60 + Number(c);
+}
+
+/** RFC 0013 items 7 and 17 (card 53): a number written by hand, and buttons that move by an increment. */
+function NumberTextStates(): ReactNode {
+  const Input = baseRegistry.fields.number.Input;
+  const duration: NumberField = { id: "duration_s", type: "number", label: "Time", min: 0, step: 1, format: { duration: "seconds" } };
+  const [value, setValue] = useState<number | undefined>(1335);
+  const [text, setText] = useState("22:15");
+  const [refused, setRefused] = useState(false);
+  const onText = (next: string): void => {
+    setText(next);
+    if (next.trim() === "") { setValue(undefined); setRefused(false); return; }
+    const n = parseDuration(next);
+    if (n === undefined) { setValue(undefined); setRefused(true); return; } // refused: the number is undefined, the text stays
+    setValue(n); setRefused(false);
+  };
+  const onChange = (next: number | undefined): void => {
+    setValue(next);
+    setText(next === undefined ? "" : durationText(next));
+    setRefused(false);
+  };
+  const weight: NumberField = { id: "weight", type: "number", label: "Weight", min: 0, step: 0.5, unit: "kg" };
+  const [w, setW] = useState<number | undefined>(100);
+  return (
+    <section id="group-number-text">
+      <h2>number: written by hand, and by the increment</h2>
+      {state("number-text-duration", "a duration: type 22:15, the buttons move it by 15 s", <FieldFrame inputId="g-number-duration" errorId="g-number-duration-errors" label={duration.label} required={false} errors={refused ? [invalidError("/duration_s", "Write minutes and seconds, like 1:30.")] : []}><Input inputId="g-number-duration" field={duration} value={value} text={text} invalid={refused} {...(refused ? { describedBy: "g-number-duration-errors" } : {})} onText={onText} onChange={onChange} increment={15} /></FieldFrame>)}
+      {state("number-text-refused", "refused text stays with its error; + and − do not throw it away", <FieldFrame inputId="g-number-refused" errorId="g-number-refused-errors" label={duration.label} required={false} errors={[invalidError("/duration_s", "Write minutes and seconds, like 1:30.")]}><Input inputId="g-number-refused" field={duration} value={undefined} text="90" invalid describedBy="g-number-refused-errors" onText={() => {}} onChange={() => {}} increment={15} /></FieldFrame>)}
+      {state("number-increment-weight", "a weight: the buttons move it by 5, the box keeps step 0.5", <Framed id="g-number-inc" label={weight.label}><Input inputId="g-number-inc" field={weight} value={w} invalid={false} onChange={setW} increment={5} /></Framed>)}
     </section>
   );
 }
@@ -1830,6 +1876,7 @@ export default function App(): ReactNode {
         <TextDiffStates />
         <TextMaxLengthStates />
         <NumberStates />
+        <NumberTextStates />
         <FieldGroup type="number" />
         <FieldGroup type="boolean" />
         {state("check-primitive", "the internal Check primitive (card 31b): square and circle, checked/unchecked/locked — one --yadad-check-* surface paints every completion box", <CheckStates />)}

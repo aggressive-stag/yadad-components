@@ -1,4 +1,4 @@
-import type { DisplayProps, InputProps, NumberField } from "@yadad/core";
+import type { DisplayProps, InputProps, NumberDisplayExtras, NumberField, NumberInputExtras } from "@yadad/core";
 import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 /** Words the steppers use; a host replaces them to translate. Each gets the field's label. */
@@ -17,27 +17,57 @@ function decimals(n: number): number {
   return m === null ? 0 : Math.max(0, (m[1]?.length ?? 0) - Number(m[2] ?? 0));
 }
 
-/** current moved one step, rounded to the places either number has (so 0.1 + 0.2 is 0.3) and held inside min and max. */
-export function stepValue(current: number | undefined, direction: 1 | -1, field: Pick<NumberField, "min" | "max" | "step">): number {
+/**
+ * current moved one press, held inside min and max. Without an increment it
+ * moves by `step`, rounded to the places either number has (so 0.1 + 0.2 is
+ * 0.3). With one (RFC 0013 item 17) it moves by the increment, exact to the
+ * decimals of the value, the increment and the step; a result off the step
+ * (the typed value was) snaps back toward the value — up gives the last grid
+ * value not above the result, down the first not below it — and the result is
+ * held inside min and the last grid value not above max.
+ */
+export function stepValue(current: number | undefined, direction: 1 | -1, field: Pick<NumberField, "min" | "max" | "step">, increment?: number): number {
   const step = field.step ?? 1;
   const clamp = (n: number): number => Math.min(field.max ?? Infinity, Math.max(field.min ?? -Infinity, n));
   if (current === undefined || !Number.isFinite(current)) return clamp(0);
-  const places = Math.min(20, Math.max(decimals(current), decimals(step)));
-  return clamp(Number((current + direction * step).toFixed(places)));
+  if (increment === undefined) {
+    const places = Math.min(20, Math.max(decimals(current), decimals(step)));
+    return clamp(Number((current + direction * step).toFixed(places)));
+  }
+  const places = Math.min(20, Math.max(decimals(current), decimals(increment), decimals(step)));
+  let next = Number((current + direction * increment).toFixed(places));
+  if (field.step !== undefined) {
+    const base = field.min ?? 0;
+    const n = (next - base) / field.step;
+    const rounded = Math.round(n);
+    if (Math.abs(n - rounded) < 1e-6) {
+      next = base + rounded * field.step; // on the step already, minus any dust
+    } else {
+      // Off the step: back toward the value the press came from.
+      next = base + (direction === 1 ? Math.floor(n) : Math.ceil(n)) * field.step;
+    }
+    if (field.max !== undefined && next > field.max) {
+      next = Math.min(next, base + Math.floor((field.max - base) / field.step + 1e-9) * field.step);
+    }
+  }
+  return clamp(next);
 }
 
 /**
  * Number input with an optional visible unit, which screen readers also hear. Emits undefined when emptied.
- * A field that sets `step` also gets - and + buttons, except in a table cell or sub-record row (the renderer
- * passes `labelledBy` only there) and when the field is read-only.
+ * A field that sets `step`, or a form item that sets `increment`, also gets - and + buttons, except in a table
+ * cell or sub-record row (the renderer passes `labelledBy` only there) and when the field is read-only.
+ * Given `onText` (RFC 0013 item 7) the box is a plain text box showing `text` and reporting every change
+ * through `onText`; `onChange` comes only from the buttons, and refused text is never thrown away by a press.
  */
-export function NumberInput({ inputId, field, value, onChange, invalid, describedBy, labelledBy, strings }: InputProps<NumberField, number> & { strings?: NumberStrings }): ReactNode {
+export function NumberInput({ inputId, field, value, onChange, invalid, describedBy, labelledBy, strings, text, onText, increment }: InputProps<NumberField, number> & NumberInputExtras & { strings?: NumberStrings }): ReactNode {
   const unitId = `${inputId}-unit`;
   const described = [describedBy, field.unit !== undefined ? unitId : undefined].filter(Boolean).join(" ") || undefined;
-  const steppers = field.step !== undefined && field.readOnly !== true && labelledBy === undefined;
+  const textMode = onText !== undefined;
+  const steppers = (field.step !== undefined || increment !== undefined) && field.readOnly !== true && labelledBy === undefined;
   const [announce, setAnnounce] = useState("");
-  const latest = useRef({ value, field, onChange });
-  latest.current = { value, field, onChange };
+  const latest = useRef({ value, field, onChange, text, onText, increment });
+  latest.current = { value, field, onChange, text, onText, increment };
   const timers = useRef<{
     delay?: ReturnType<typeof setTimeout> | undefined;
     every?: ReturnType<typeof setInterval> | undefined;
@@ -67,8 +97,11 @@ export function NumberInput({ inputId, field, value, onChange, invalid, describe
   );
 
   const move = useCallback((direction: 1 | -1): boolean => {
-    const { value: v, field: f, onChange: change } = latest.current;
-    const next = stepValue(v, direction, f);
+    const { value: v, field: f, onChange: change, text: t, onText: viaText, increment: by } = latest.current;
+    // Refused text is not a value: a press must not throw it away. The error
+    // under the field is the sign that says so (RFC 0013 item 7).
+    if (viaText !== undefined && v === undefined && (t ?? "") !== "") return false;
+    const next = stepValue(v, direction, f, by);
     const atBound = v !== undefined && next === v;
     if (!atBound) {
       latest.current = { ...latest.current, value: next };
@@ -149,25 +182,47 @@ export function NumberInput({ inputId, field, value, onChange, invalid, describe
   const atMin = steppers && value !== undefined && field.min !== undefined && value <= field.min;
   const atMax = steppers && value !== undefined && field.max !== undefined && value >= field.max;
   const wholeSteps = steppers && Number.isInteger(field.step) && (field.min ?? -1) >= 0;
+  // The keypad must be able to type what the field needs (RFC 0013 item 7): a
+  // duration needs the colon, so the default keypad; a decimals field whose
+  // min is 0 or more asks for the decimal one — the iPhone keypad has no minus.
+  const textInputMode = field.format?.duration !== undefined
+    ? undefined
+    : (field.min ?? -Infinity) >= 0 ? "decimal" : undefined;
 
   const control = (
     <>
-      <input
-        id={inputId}
-        name={field.id}
-        type="number"
-        inputMode={wholeSteps ? "numeric" : "decimal"}
-        data-part="input"
-        min={field.min}
-        max={field.max}
-        step={field.step ?? "any"}
-        value={value ?? ""}
-        onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
-        aria-invalid={invalid}
-        aria-required={field.required === true}
-        aria-describedby={described}
-        aria-labelledby={labelledBy}
-      />
+      {textMode ? (
+        <input
+          id={inputId}
+          name={field.id}
+          type="text"
+          inputMode={textInputMode}
+          data-part="input"
+          value={text ?? ""}
+          onChange={(e) => onText?.(e.target.value)}
+          aria-invalid={invalid}
+          aria-required={field.required === true}
+          aria-describedby={described}
+          aria-labelledby={labelledBy}
+        />
+      ) : (
+        <input
+          id={inputId}
+          name={field.id}
+          type="number"
+          inputMode={wholeSteps ? "numeric" : "decimal"}
+          data-part="input"
+          min={field.min}
+          max={field.max}
+          step={field.step ?? "any"}
+          value={value ?? ""}
+          onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+          aria-invalid={invalid}
+          aria-required={field.required === true}
+          aria-describedby={described}
+          aria-labelledby={labelledBy}
+        />
+      )}
       {field.unit !== undefined && (
         <span id={unitId} data-part="unit">
           {field.unit}
@@ -199,10 +254,12 @@ export function NumberInput({ inputId, field, value, onChange, invalid, describe
   );
 }
 
-export function NumberDisplay({ field, value }: DisplayProps<NumberField, number>): ReactNode {
+/** The read-only display: `text` (the formatted number, RFC 0013 item 7) when given, else the value. */
+export function NumberDisplay({ field, value, text }: DisplayProps<NumberField, number> & NumberDisplayExtras): ReactNode {
+  const shown = text !== undefined ? text : value === undefined ? "" : String(value);
   return (
     <span data-yadad="number" data-part="display">
-      {value === undefined ? "" : `${value}${field.unit !== undefined ? ` ${field.unit}` : ""}`}
+      {shown === "" ? "" : `${shown}${field.unit !== undefined ? ` ${field.unit}` : ""}`}
     </span>
   );
 }
