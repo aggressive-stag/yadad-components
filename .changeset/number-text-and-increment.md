@@ -1,5 +1,0 @@
----
-"@yadad/components": minor
----
-
-Numbers written by hand, and buttons that move by an increment (RFC 0013 items 7 and 17). Given `onText`, the number input is a plain text box showing `text` and reporting every change through `onText` — a duration can hold `22:15`, which a number input cannot — and `onChange` comes only from the buttons; refused text is not a value, so a press never throws it away, and the error under the field is the sign. The keypad can type what the field needs: a duration keeps the default keypad (the decimal one has no colon), a decimals field with `min >= 0` asks for the decimal one (the iPhone keypad has no minus). `NumberDisplay` shows `text` when given, else the value. The buttons move by the `increment` when it is given — exact to the decimals of the value, the increment and the step; a result off the step snaps back toward the value the press came from (from 102.3 with 5 and a step of 0.5, up gives 107 and down 97.5); the result is held inside `min` and the last grid value not above `max`. A field with an `increment` and no `step` gets the buttons too. Without an `increment` the buttons move by the `step`, as before.

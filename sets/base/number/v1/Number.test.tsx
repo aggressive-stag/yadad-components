@@ -267,19 +267,23 @@ const decimal1: NumberField = { id: "weight", type: "number", label: "Weight", m
 
 /** A controlled host in text mode: the box holds `text`, the value the steppers move. */
 function TextHost({ field, text, value, increment, onText, onChange }: {
-  field?: NumberField; text?: string; value?: number; increment?: number;
-  onText?: (t: string) => void; onChange?: (v: number | undefined) => void;
+  field?: NumberField;
+  text?: string | undefined;
+  value?: number | undefined;
+  increment?: number | undefined;
+  onText?: ((t: string) => void) | undefined;
+  onChange?: ((v: number | undefined) => void) | undefined;
 }) {
   return (
     <NumberInput
       inputId="n"
       field={field ?? duration}
       value={value}
-      text={text}
       invalid={false}
+      {...(text === undefined ? {} : { text })}
       {...(increment === undefined ? {} : { increment })}
-      onText={(t) => onText?.(t)}
-      onChange={(v) => onChange?.(v)}
+      onText={(t) => { onText?.(t); }}
+      onChange={(v) => { onChange?.(v); }}
     />
   );
 }
