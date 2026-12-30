@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type { NumberField } from "@yadad/core";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NumberInput, stepValue } from "./Number.js";
+import { NumberDisplay, NumberInput, stepValue } from "./Number.js";
 
 afterEach(cleanup);
 
@@ -257,5 +257,144 @@ describe("a press that ends without a click", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// RFC 0013 item 7 (card 53): a number with a `format` is written by hand. The
+// renderer passes `text` and `onText`; the Input is then a plain text box.
+const duration: NumberField = { id: "duration_s", type: "number", label: "Time", min: 0, step: 1, format: { duration: "seconds" } };
+const decimal1: NumberField = { id: "weight", type: "number", label: "Weight", min: 0, step: 0.5, format: { decimals: 1 } };
+
+/** A controlled host in text mode: the box holds `text`, the value the steppers move. */
+function TextHost({ field, text, value, increment, onText, onChange }: {
+  field?: NumberField; text?: string; value?: number; increment?: number;
+  onText?: (t: string) => void; onChange?: (v: number | undefined) => void;
+}) {
+  return (
+    <NumberInput
+      inputId="n"
+      field={field ?? duration}
+      value={value}
+      text={text}
+      invalid={false}
+      {...(increment === undefined ? {} : { increment })}
+      onText={(t) => onText?.(t)}
+      onChange={(v) => onChange?.(v)}
+    />
+  );
+}
+
+describe("text mode (RFC 0013 item 7)", () => {
+  it("given onText, the box is a plain text box showing text, not a number input", () => {
+    render(<TextHost text="22:15" value={1335} />);
+    expect(input().type).toBe("text");
+    expect(input().value).toBe("22:15");
+  });
+
+  it("every change of the box goes through onText, emptying too; onChange comes only from the buttons", () => {
+    const seenText: string[] = [];
+    const seenValue: (number | undefined)[] = [];
+    const { rerender } = render(
+      <TextHost
+        text=""
+        value={undefined}
+        onText={(t) => {
+          seenText.push(t);
+          rerender(<TextHost text={t} value={undefined} onText={(n) => { seenText.push(n); }} onChange={(v) => seenValue.push(v)} />);
+        }}
+        onChange={(v) => seenValue.push(v)}
+      />,
+    );
+    fireEvent.change(input(), { target: { value: "2" } });
+    fireEvent.change(input(), { target: { value: "22:" } });
+    fireEvent.change(input(), { target: { value: "22:15" } });
+    fireEvent.change(input(), { target: { value: "" } });
+    expect(seenText).toEqual(["2", "22:", "22:15", ""]);
+    expect(seenValue).toEqual([]); // no number came from the box
+  });
+
+  it("a duration can be typed: the box holds the colon a number input cannot", () => {
+    render(<TextHost text="1:02:05" value={3725} />);
+    expect(input().value).toBe("1:02:05");
+  });
+
+  it("the keypad can type what the field needs: a duration keeps the default keypad, a decimals field with min >= 0 asks for the decimal one, one that can go below 0 keeps the default", () => {
+    const { rerender } = render(<TextHost field={duration} text="0" value={0} />);
+    expect(input().getAttribute("inputmode")).not.toBe("decimal"); // the decimal keypad has no colon
+    rerender(<TextHost field={decimal1} text="1.5" value={1.5} />);
+    expect(input().getAttribute("inputmode")).toBe("decimal");
+    rerender(<TextHost field={{ ...decimal1, min: -5 }} text="-1.5" value={-1.5} />);
+    expect(input().getAttribute("inputmode")).not.toBe("decimal"); // the decimal keypad has no minus
+  });
+
+  it("Display shows text when given, else the value", () => {
+    render(<NumberDisplay field={duration} value={1335} text="22:15" />);
+    expect(document.querySelector('[data-part="display"]')!.textContent).toContain("22:15");
+    cleanup();
+    render(<NumberDisplay field={duration} value={1335} />);
+    expect(document.querySelector('[data-part="display"]')!.textContent).toContain("1335");
+  });
+});
+
+describe("increment (RFC 0013 item 17)", () => {
+  /** A host that keeps its value, with an increment on the form item. */
+  function IncHost({ field, initial, increment }: { field: NumberField; initial?: number; increment?: number }) {
+    const [v, setV] = useState<number | undefined>(initial);
+    return (
+      <NumberInput
+        inputId="n"
+        field={field}
+        value={v}
+        invalid={false}
+        {...(increment === undefined ? {} : { increment })}
+        onChange={(next) => setV(next)}
+      />
+    );
+  }
+
+  it("the buttons move by the increment when it is given, not by the step", () => {
+    render(<IncHost field={{ ...weight, step: 0.5 }} initial={100} increment={5} />);
+    press("increment");
+    expect(input().value).toBe("105");
+    press("decrement");
+    press("decrement");
+    expect(input().value).toBe("95");
+  });
+
+  it("a field with an increment and no step gets the buttons too", () => {
+    render(<IncHost field={{ id: "weight", type: "number", label: "Weight", min: 0 }} initial={10} increment={2} />);
+    expect(q("increment")).not.toBeNull();
+    press("increment");
+    expect(input().value).toBe("12");
+  });
+
+  it("the first press on an empty box gives 0 held inside min and max, adding nothing", () => {
+    expect(stepValue(undefined, 1, { ...weight, step: 0.5, min: 20 }, 5)).toBe(20);
+    render(<IncHost field={{ ...weight, step: 0.5, min: 20 }} increment={5} />);
+    press("increment");
+    expect(input().value).toBe("20");
+  });
+
+  it("an off-step value snaps back toward itself: from 102.3 with 5 and a step of 0.5, up gives 107 and down 97.5", () => {
+    expect(stepValue(102.3, 1, { ...weight, step: 0.5 }, 5)).toBe(107);
+    expect(stepValue(102.3, -1, { ...weight, step: 0.5 }, 5)).toBe(97.5);
+  });
+
+  it("the result is held inside min and the last value on the step that is not above max", () => {
+    expect(stepValue(98, 1, { ...weight, step: 0.5, max: 100 }, 5)).toBe(100);
+    expect(stepValue(2, -1, { ...weight, step: 0.5, min: 0 }, 5)).toBe(0);
+  });
+
+  it("without an increment the buttons move by the step, as before (V4)", () => {
+    expect(stepValue(100, 1, { ...weight, step: 0.5 })).toBe(100.5);
+  });
+
+  it("refused text stays on screen with its error, and + or − does not throw it away", () => {
+    const seenValue: (number | undefined)[] = [];
+    render(<TextHost field={duration} text="90" value={undefined} onChange={(v) => seenValue.push(v)} />);
+    press("increment");
+    press("decrement");
+    expect(input().value).toBe("90"); // the refused text is still there
+    expect(seenValue).toEqual([]); // and no number was invented from it
   });
 });
