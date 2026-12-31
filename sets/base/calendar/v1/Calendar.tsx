@@ -55,6 +55,8 @@ export interface CalendarStrings {
   readonly doneAriaLabel?: (entryLabel: string) => string;
   /** Today badge in the phone agenda. Default: "Today". */
   readonly todayLabel?: string;
+  /** Chosen-day badge (RFC 0013 item 19), beside the today badge. Default: "Chosen". */
+  readonly chosenLabel?: string;
   /** Day entries list accessible name. Default: `Entries for ${dayLabel}`. */
   readonly entriesAriaLabel?: (dayLabel: string) => string;
   /** Day overflow button (more entries than the grid shows). Default: `+${hidden} more`. */
@@ -63,6 +65,8 @@ export interface CalendarStrings {
   readonly navigatorDayAriaLabel?: (dayLabel: string, count: number) => string;
   /** Phone navigator group accessible name. Default: "Calendar navigator". */
   readonly navigatorAriaLabel?: string;
+  /** Phone month grid group accessible name (RFC 0013 item 19). Default: "Month grid". */
+  readonly phoneGridAriaLabel?: string;
   /** Navigator grabber that expands the collapsed week strip to the month. Default: "Show full month". */
   readonly navigatorExpandLabel?: string;
   /** Navigator grabber that collapses the month back to the selected day's week. Default: "Show week only". */
@@ -246,6 +250,27 @@ interface Openable {
   readonly openLabel?: string;
 }
 
+/**
+ * Core 0.37.0's (RFC 0013 item 19) calendar keys; spelled out here so that the
+ * set still type-checks against the 0.31.0 floor, where a calendar has no
+ * chosen day and no phone layout. A calendar without them draws exactly as
+ * before: every key is optional and absent means "list" / "no chosen day".
+ */
+interface Chosen {
+  /** What a phone shows in place of the day list. Absent means "list"; the laptop grid ignores it. */
+  readonly phoneLayout?: "list" | "grid";
+  /** The chosen day ("YYYY-MM-DD"), when the view declares `chosen` and its param holds a value. */
+  readonly chosenDay?: string;
+  /** A press on any day (empty ones too) calls it with that day; the component makes the days pressable. */
+  readonly onDayChosen?: (date: string) => void;
+}
+
+/** Core 0.37.0's (RFC 0013 item 19) day field; spelled out so the set type-checks against the 0.31.0 floor. */
+interface DayChosen {
+  /** True only for the chosen day — when the view declares `chosen` and its param holds this date. */
+  readonly isChosen?: boolean;
+}
+
 /** The entry id's own drag type, so text or a link dragged in from elsewhere is not taken for an entry. */
 const DRAG_TYPE = "application/x-yadad-calendar-entry";
 
@@ -288,7 +313,11 @@ function EntryView({
   });
   const content = (
     <>
-      {entry.color ? <span data-part="entry-color" data-slot={entry.color.slot} aria-hidden="true" /> : null}
+      {/* Card 58 step 2: a reference colour paints the reference's OWN colour
+          (its palette slot), exactly like the legend swatch, with the hashed
+          slot as the fallback — the two used to disagree (the entry painted
+          the record-id hash, the legend the resolved colour). */}
+      {entry.color ? <span data-part="entry-color" data-slot={paletteSlot(entry.color.color) ?? entry.color.slot} aria-hidden="true" /> : null}
       <span data-part="entry-content">{entry.content}</span>
     </>
   );
@@ -353,6 +382,9 @@ function DayCell({
   onTouchOver,
   strings,
   earlier,
+  ariaLabel,
+  chosen,
+  onPress,
 }: {
   day: CalendarDayProps<ReactNode>;
   /** This day's column header short name (the weekday of its row index). */
@@ -373,6 +405,12 @@ function DayCell({
    *  alone changes nothing on a laptop — visibility is the phone container
    *  query's job (C5: attributes + CSS, never a wrapper element). */
   earlier?: boolean;
+  /** The day's accessible name: `day.label`, or the state-announcing name when the chosen-day feature is on (RFC 0013 item 19). */
+  ariaLabel: string;
+  /** RFC 0013 item 19: this is the chosen day. */
+  chosen: boolean;
+  /** RFC 0013 item 19: set when the calendar is pressable; a press on the day (not on an entry's control) chooses it. */
+  onPress?: (date: string) => void;
 }): ReactNode {
   const [expanded, setExpanded] = useState(false);
   // The renderer owns the cutoff (RFC 0008 item 7, the view's maxEntriesPerDay) and sends
@@ -385,9 +423,10 @@ function DayCell({
     <div
       ref={(el) => registerCell(day.date, el)}
       role="gridcell"
-      aria-label={day.label}
+      aria-label={ariaLabel}
       aria-current={day.isToday ? "date" : undefined}
-      tabIndex={focused ? 0 : -1}
+      aria-selected={chosen ? true : undefined}
+      tabIndex={onPress ? 0 : focused ? 0 : -1}
       onKeyDown={(e) => onCellKeyDown(day.date, e)}
       onFocus={() => onCellFocus(day.date)}
       data-part="day"
@@ -395,7 +434,17 @@ function DayCell({
       data-in-month={day.inMonth}
       data-today={day.isToday}
       data-earlier={earlier ? "true" : undefined}
+      data-chosen={chosen ? "true" : undefined}
       data-drag-over={canDrop && dragOver ? "true" : undefined}
+      onClick={
+        onPress
+          ? (e) => {
+              // A press on an entry's control (open, move, "+N more", an action)
+              // is not a press on the day (RFC 0013 item 19).
+              if (!(e.target as HTMLElement).closest("button")) onPress(day.date);
+            }
+          : undefined
+      }
       onDragOver={
         canDrop
           ? (e) => {
@@ -439,6 +488,7 @@ function DayCell({
             the entries list below carry day.label verbatim. */}
         <span data-part="day-date">{day.label}</span>
         {day.isToday ? <span data-part="today-badge">{strings.todayLabel ?? "Today"}</span> : null}
+        {chosen ? <span data-part="chosen-badge">{strings.chosenLabel ?? "Chosen"}</span> : null}
       </div>
       <ul data-part="entries" aria-label={(strings.entriesAriaLabel ?? ((label: string) => `Entries for ${label}`))(day.label)}>
         {visible.map((entry) => (
@@ -782,6 +832,158 @@ function Navigator({
 }
 
 /**
+ * The phone month grid (RFC 0013 item 19, card 58): when the view declares
+ * `phoneLayout: "grid"`, a phone shows this compact month grid — every day a
+ * touch target, the days that have entries and the chosen day marked — in
+ * place of the day list, which on a phone is a very long list. Hidden at
+ * base; the phone container query shows it and hides the day list, the
+ * navigator and the Earlier fold. The laptop grid ignores `phoneLayout`.
+ *
+ * The press chooses the day (`onDayChosen`) — the host shows the chosen day
+ * records below — and the mark comes from the host `chosenDay`, never from
+ * local state. Keyboard is a roving tabindex over the day buttons inside a
+ * `role="group"`, the navigator pattern: one Tab stop, arrows move, Enter or
+ * Space (a native button) chooses. A calendar that declares `chosen` but is
+ * given no `onDayChosen` marks the day and offers no press: the days are then
+ * plain cells, not buttons.
+ */
+function PhoneGrid({
+  days,
+  weekdays,
+  strings,
+  onDayChosen,
+  dayName,
+  isChosenDay,
+}: {
+  days: readonly CalendarDayProps<ReactNode>[];
+  weekdays: readonly { short: string; long: string }[];
+  strings: CalendarStrings;
+  onDayChosen: ((date: string) => void) | undefined;
+  dayName: (day: CalendarDayProps<ReactNode> & DayChosen) => string;
+  isChosenDay: (day: CalendarDayProps<ReactNode> & DayChosen) => boolean;
+}): ReactNode {
+  const pressable = onDayChosen !== undefined;
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const buttonsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const pendingFocusRef = useRef(false);
+  // The roving focus starts on the chosen day, else today, else the first
+  // in-month day (a week period can sit away from today).
+  const initialFocus = (): string =>
+    days.find((d) => isChosenDay(d))?.date ??
+    days.find((d) => d.isToday)?.date ??
+    days.find((d) => d.inMonth)?.date ??
+    days[0]?.date ??
+    "";
+  const [focusedDate, setFocusedDate] = useState<string>(initialFocus);
+  const dates = days.map((d) => d.date);
+  const hadFocus = holdsFocus(gridRef.current);
+  // A new period (or a new chosen day) moves the focus onto the mark when the
+  // focused day went away with the old period — the navigator contract.
+  useEffect(() => {
+    if (!dates.includes(focusedDate)) {
+      setFocusedDate(initialFocus());
+      if (focusWasRemoved(hadFocus)) pendingFocusRef.current = true;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [days, focusedDate]);
+  useEffect(() => {
+    if (pendingFocusRef.current) {
+      pendingFocusRef.current = false;
+      buttonsRef.current.get(focusedDate)?.focus();
+    }
+  }, [focusedDate]);
+
+  const onDayKeyDown = (date: string, e: KeyboardEvent<HTMLButtonElement>): void => {
+    const idx = dates.indexOf(date);
+    if (idx < 0) return;
+    let next: number | null = null;
+    switch (e.key) {
+      case "ArrowLeft": next = idx - 1; break;
+      case "ArrowRight": next = idx + 1; break;
+      case "ArrowUp": next = idx - 7; break;
+      case "ArrowDown": next = idx + 7; break;
+      case "Home": next = 0; break;
+      case "End": next = dates.length - 1; break;
+      default: return;
+    }
+    // Outside the grid the browser keeps its own scroll: no wrap, no swallow.
+    if (next < 0 || next >= dates.length) return;
+    e.preventDefault();
+    const target = days[next];
+    if (!target) return;
+    pendingFocusRef.current = true;
+    setFocusedDate(target.date);
+  };
+
+  const rows = weekRows(days);
+  return (
+    <div ref={gridRef} role="group" aria-label={strings.phoneGridAriaLabel ?? "Month grid"} data-part="phone-grid">
+      <div data-part="phone-grid-weekday-row">
+        {weekdays.map((w, i) => (
+          // Single letter (first grapheme, locale-safe), named by the full weekday.
+          <span key={w.long} data-part="phone-grid-weekday" aria-label={w.long} title={w.long} data-first={i === 0 ? "true" : undefined}>
+            {Array.from(w.short)[0] ?? w.short}
+          </span>
+        ))}
+      </div>
+      {rows.map((row, r) => (
+        <div key={row[0]?.date ?? r} data-part="phone-grid-row">
+          {row.map((day) => {
+            const chosen = isChosenDay(day);
+            const marks = (
+              <>
+                <span data-part="phone-grid-day-number">{day.dayOfMonth}</span>
+                {day.entries.length > 0 ? <span data-part="phone-grid-dot" aria-hidden="true" /> : null}
+              </>
+            );
+            if (!pressable) {
+              return (
+                <div
+                  key={day.date}
+                  data-part="phone-grid-day"
+                  data-date={day.date}
+                  data-in-month={day.inMonth}
+                  data-today={day.isToday}
+                  data-has-entries={day.entries.length > 0 ? "true" : undefined}
+                  data-chosen={chosen ? "true" : undefined}
+                  aria-label={dayName(day)}
+                  aria-current={day.isToday ? "date" : undefined}
+                >
+                  {marks}
+                </div>
+              );
+            }
+            return (
+              <button
+                key={day.date}
+                type="button"
+                ref={(el) => {
+                  if (el) buttonsRef.current.set(day.date, el);
+                  else buttonsRef.current.delete(day.date);
+                }}
+                data-part="phone-grid-day"
+                data-date={day.date}
+                data-in-month={day.inMonth}
+                data-today={day.isToday}
+                data-has-entries={day.entries.length > 0 ? "true" : undefined}
+                data-chosen={chosen ? "true" : undefined}
+                aria-label={dayName(day)}
+                aria-current={day.isToday ? "date" : undefined}
+                tabIndex={day.date === focusedDate ? 0 : -1}
+                onClick={() => onDayChosen?.(day.date)}
+                onKeyDown={(e) => onDayKeyDown(day.date, e)}
+              >
+                {marks}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
  * Month/week grid, navigation and entries (RFC 0004). Layout, drawing and
  * every drag/move affordance belong here; the renderer owns data, range and
  * optimistic state (`@yadad/core` CalendarProps). Phone agenda reflow and the
@@ -811,6 +1013,26 @@ export function Calendar(props: CalendarProps<ReactNode> & { strings?: CalendarS
     listStart,
     strings = {},
   } = props;
+  // RFC 0013 item 19 (core 0.37.0): read defensively so the set still
+  // type-checks against the 0.31.0 floor, where a calendar has no chosen day
+  // and no phone layout. A calendar without these keys draws exactly as before.
+  const { phoneLayout, chosenDay, onDayChosen } = props as typeof props & Chosen;
+  const pressable = onDayChosen !== undefined;
+  const featureOn = pressable || chosenDay !== undefined;
+  const isChosenDay = (d: CalendarDayProps<ReactNode> & DayChosen): boolean =>
+    d.isChosen === true || (chosenDay !== undefined && chosenDay === d.date);
+  // The day's accessible name when the feature is on: the full date label,
+  // then the entry count, then "today" and "chosen" as they apply, joined with
+  // ", " — the format yadad card 110t specifies and its tests assert (e.g.
+  // "Friday 8 January 2027, 2 entries, today, chosen"). Feature off: day.label.
+  const dayName = (d: CalendarDayProps<ReactNode> & DayChosen): string => {
+    if (!featureOn) return d.label;
+    const n = d.entries.length;
+    const parts = [d.label, n === 0 ? "no entries" : n === 1 ? "1 entry" : `${n} entries`];
+    if (d.isToday) parts.push("today");
+    if (isChosenDay(d)) parts.push("chosen");
+    return parts.join(", ");
+  };
   const base = useId();
   const titleId = `${base}-title`;
   const noun = nounFor(mode, strings);
@@ -985,13 +1207,29 @@ export function Calendar(props: CalendarProps<ReactNode> & { strings?: CalendarS
         pendingFocusRef.current = true;
         onNext();
         break;
+      case "Enter":
+      case " ":
+        // RFC 0013 item 19: a press on the focused day chooses it. A press on
+        // an entry's control (a button inside the cell) is not a press on the
+        // day, so only the cell itself (target === currentTarget) chooses.
+        if (onDayChosen !== undefined && e.target === e.currentTarget) {
+          e.preventDefault();
+          onDayChosen(date);
+        }
+        break;
       default:
         break;
     }
   };
 
   return (
-    <section aria-label={label} data-yadad="calendar" data-part="root" data-mode={mode}>
+    <section
+      aria-label={label}
+      data-yadad="calendar"
+      data-part="root"
+      data-mode={mode}
+      {...(phoneLayout !== undefined ? { "data-phone-layout": phoneLayout } : {})}
+    >
       <header data-part="header">
         <h2 id={titleId} data-part="title" aria-live="polite">
           {title}
@@ -1082,6 +1320,14 @@ export function Calendar(props: CalendarProps<ReactNode> & { strings?: CalendarS
         </button>
       ) : null}
 
+      {/* Phone month grid (RFC 0013 item 19, card 58): the phone container
+          query shows it in place of the day list when the view declares
+          phoneLayout "grid". Same gate as the navigator: month/week/unknown
+          only, rolling periods have no grid. Hidden at base. */}
+      {phoneLayout === "grid" && rollingLength(mode) === null ? (
+        <PhoneGrid days={days} weekdays={weekdays} strings={strings} onDayChosen={onDayChosen} dayName={dayName} isChosenDay={isChosenDay} />
+      ) : null}
+
       <div
         role="grid"
         ref={gridRef}
@@ -1118,9 +1364,12 @@ export function Calendar(props: CalendarProps<ReactNode> & { strings?: CalendarS
                 onDrop={onDrop}
                 onTouchOver={onTouchOver}
                 strings={strings}
+                ariaLabel={dayName(day)}
+                chosen={isChosenDay(day)}
                 {...(earlierDates && earlierDates.has(day.date) ? { earlier: true } : {})}
                 {...(onOpenEntry ? { onOpenEntry } : {})}
                 {...(onMove ? { onMove } : {})}
+                {...(onDayChosen ? { onPress: onDayChosen } : {})}
               />
             ))}
           </div>

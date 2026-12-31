@@ -36,6 +36,14 @@
     display: none;
   }
 
+  /* Phone month grid (RFC 0013 item 19, card 58): same visibility model as
+     the navigator — display:none at base (the laptop grid is untouched),
+     shown inside the phone query below when the view declares
+     data-phone-layout="grid". */
+  :where([data-yadad="calendar"]) :where([data-part="phone-grid"]) {
+    display: none;
+  }
+
   :where([data-yadad="calendar"]) :where([data-part="header"]) {
     display: flex;
     flex-wrap: wrap;
@@ -249,6 +257,22 @@
     font-size: calc(var(--yadad-font-size-sm) * 0.9);
     font-weight: 600;
     color: var(--yadad-calendar-today, var(--yadad-color-accent));
+  }
+
+  /* Chosen-day badge (RFC 0013 item 19, card 58): beside the today badge,
+     same treatment — a visible word, not colour alone, so the mark reads
+     without seeing the accent. */
+  :where([data-yadad="calendar"]) :where([data-part="chosen-badge"]) {
+    font-size: calc(var(--yadad-font-size-sm) * 0.9);
+    font-weight: 600;
+    color: var(--yadad-calendar-selected-background, var(--yadad-color-accent));
+  }
+
+  /* The chosen day on the laptop grid: a soft accent tint plus the "Chosen"
+     word badge — a different treatment from today's ring, so today and chosen
+     read together (and today+chosen reads as both) without colour alone. */
+  :where([data-yadad="calendar"]) :where([data-part="day"][data-chosen="true"]) {
+    background: color-mix(in srgb, var(--yadad-calendar-selected-background, var(--yadad-color-accent)) 12%, transparent);
   }
 
   /* Card 31d: the short weekday a day head carries for the phone agenda
@@ -927,6 +951,149 @@
        can hold it to 44 unconditionally. (An earlier @container rule here
        that dropped the floor to 40 was dead code: Chromium never matches a
        query condition containing var() — measured, not folklore.) */
+
+    /* ---- Card 58 (RFC 0013 item 19): the phone month grid. ----
+       When the view declares phoneLayout "grid", the phone shows the compact
+       month grid in place of the day list, the navigator and the Earlier
+       fold. The laptop grid ignores phoneLayout and is untouched. */
+
+    /* The day list, the navigator and the Earlier fold give way to the grid.
+       Last in the query, so it wins over their phone display rules above. */
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="grid"]),
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="navigator"]),
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="earlier-toggle"]) {
+      display: none;
+    }
+
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="phone-grid"]) {
+      display: grid;
+      /* One grid for the whole map, not one per week row — the navigator's
+         no-wobble contract: rows subgrid into these tracks (below) so a
+         column is one width for the map at every text scale. */
+      grid-template-columns: repeat(
+        7,
+        minmax(
+          var(--yadad-calendar-nav-tap, var(--yadad-touch-tap, calc(var(--yadad-space-4) * 2 + var(--yadad-space-3)))),
+          1fr
+        )
+      );
+      margin-block-end: var(--yadad-space-3);
+      /* At 320 the seven 44px tracks need ~308px against ~262 available —
+         the same contract the navigator uses: the map scrolls inside its own
+         box, the *page* never does. At 390 there is nothing to scroll. */
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: thin;
+    }
+
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="phone-grid-weekday-row"], [data-part="phone-grid-row"]) {
+      display: grid;
+      grid-column: 1 / -1;
+      /* Base for engines without subgrid; the tracks then diverge per row
+         (the wobble), a cosmetic loss, not a breakage. Same track floor as
+         the grid itself, so a row can never squeeze a day under the tap floor. */
+      grid-template-columns: repeat(
+        7,
+        minmax(
+          var(--yadad-calendar-nav-tap, var(--yadad-touch-tap, calc(var(--yadad-space-4) * 2 + var(--yadad-space-3)))),
+          1fr
+        )
+      );
+    }
+
+    @supports (grid-template-columns: subgrid) {
+      :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="phone-grid-weekday-row"], [data-part="phone-grid-row"]) {
+        grid-template-columns: subgrid;
+      }
+    }
+
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="phone-grid-weekday"]) {
+      padding: var(--yadad-space-1);
+      text-align: center;
+      color: var(--yadad-color-text-muted);
+      font-weight: 600;
+    }
+
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="phone-grid-row"]) + :where([data-part="phone-grid-row"]) {
+      border-block-start: 1px solid var(--yadad-calendar-border, var(--yadad-color-border));
+    }
+
+    /* A day is a real <button> when the calendar is pressable (all: unset,
+       nothing in the paint until :focus-visible says otherwise — the
+       navigator convention); a plain div when it is not. Same box either way. */
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="phone-grid-day"]) {
+      all: unset;
+      box-sizing: border-box;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      /* Every day reserves the dot's band whether or not it has a dot, so
+         dotted and plain days align (the navigator's band). */
+      padding-block-end: calc(var(--yadad-space-1) * 2.25);
+      /* The 44px floor stands on the vertical axis at every width — the
+         height is never column-constrained (the navigator's Q5 contract). */
+      min-block-size: var(--yadad-calendar-nav-tap, var(--yadad-touch-tap, calc(var(--yadad-space-4) * 2 + var(--yadad-space-3))));
+      cursor: default;
+    }
+
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where(button[data-part="phone-grid-day"]) {
+      cursor: pointer;
+    }
+
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="phone-grid-day"]):focus-visible {
+      outline: var(--yadad-focus-ring-width) solid var(--yadad-calendar-focus, var(--yadad-color-accent));
+      outline-offset: calc(var(--yadad-focus-ring-width) * -1);
+    }
+
+    /* Out-of-month days: muted, still marked (the period is what it is). */
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="phone-grid-day"][data-in-month="false"]) {
+      color: var(--yadad-color-text-muted);
+    }
+
+    /* One box for every day number, marked or not: today's circle and the
+       chosen pill paint *on* it rather than growing their own, so the box
+       (and the dot band below) is identical in every state. min-inline-size,
+       not inline-size: a fixed width would clip two-digit numbers at 200%. */
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="phone-grid-day-number"]) {
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      min-inline-size: calc(var(--yadad-space-4) + var(--yadad-space-2));
+      aspect-ratio: 1;
+    }
+
+    /* Today: accent circle around the number PLUS bold — the non-colour cue,
+       so today is findable without seeing the accent. */
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="phone-grid-day"][data-today="true"]) [data-part="phone-grid-day-number"] {
+      border: 1px solid var(--yadad-calendar-today, var(--yadad-color-accent));
+      border-radius: 50%;
+      font-weight: 700;
+      color: var(--yadad-calendar-today, var(--yadad-color-accent));
+    }
+
+    /* The chosen day: an accent pill on the number — a different shape from
+       today's circle, so today vs chosen vs today+chosen read without colour. */
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="phone-grid-day"][data-chosen="true"]) [data-part="phone-grid-day-number"] {
+      border-radius: var(--yadad-radius-md);
+      background: var(--yadad-calendar-selected-background, var(--yadad-color-accent));
+      color: var(--yadad-calendar-selected-color, var(--yadad-color-surface));
+    }
+
+    /* One dot per busy day regardless of count — the count lives in the
+       day's accessible name, not in the drawing. Positioned into the band
+       every day reserves, so dotted days align with the rest. */
+    :where([data-yadad="calendar"][data-phone-layout="grid"]) :where([data-part="phone-grid-dot"]) {
+      position: absolute;
+      inset-block-end: calc(var(--yadad-space-1) * 1.75);
+      inset-inline-start: 50%;
+      translate: -50% 0;
+      inline-size: calc(var(--yadad-space-1) * 0.75);
+      block-size: calc(var(--yadad-space-1) * 0.75);
+      border-radius: 50%;
+      background: var(--yadad-calendar-today, var(--yadad-color-accent));
+    }
   }
 
   /* Touch: the move date input stays at 16px or larger (no iOS focus zoom) and 44px tall.

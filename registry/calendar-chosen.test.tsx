@@ -184,8 +184,12 @@ describe("the phone month grid (RFC 0013 item 19)", () => {
   it("makes the phone grid days pressable and names them", () => {
     const onDayChosen = vi.fn();
     const view = renderCalendar({ phoneLayout: "grid", onDayChosen, days: buildDays({ "2026-10-20": 1 }) });
+    // Roving tabindex: one Tab stop (today, the mark); arrows reach the rest.
+    const today = view.container.querySelector(`[data-part="phone-grid-day"][data-date="${CALENDAR_TODAY}"]`);
+    expect(today?.getAttribute("tabindex")).toBe("0");
+    // Every day is a real button, so a press on any of them chooses it.
     const busy = view.container.querySelector('[data-part="phone-grid-day"][data-date="2026-10-20"]');
-    expect(busy?.getAttribute("tabindex")).toBe("0");
+    expect(busy?.tagName).toBe("BUTTON");
     fireEvent.click(busy as HTMLElement);
     expect(onDayChosen).toHaveBeenCalledWith("2026-10-20");
   });
