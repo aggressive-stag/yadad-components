@@ -326,6 +326,16 @@
       flex: 0 1 auto;
       min-inline-size: 0;
     }
+
+    /* The row card is the visual unit here: the two cells are its content,
+       side by side where they fit and stacked where they do not. The cell's
+       bottom rule — the stacked layout's separator — would paint at the
+       cell's content width, a broken-looking partial line under each cell
+       (uneven at 200% text, where the cells wrap), so two-column rows carry
+       no internal rule; the card's own border is the boundary. */
+    :where([data-yadad="table"][data-column-count="2"]) :where([data-part="cell"]) {
+      border-block-end: 0;
+    }
   }
 
   /* The page notice the renderer draws above a table (RFC 0010 item 7):
