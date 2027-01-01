@@ -20,6 +20,8 @@ import {
   calendarDays,
   calendarFixtureEntries,
   calendarLegend,
+  calendarReferenceEntries,
+  calendarReferenceLegend,
   calendarWeekdays,
   invalidError,
   monthGridDates,
@@ -950,12 +952,15 @@ function CalendarHarness({
   initialAnchor,
   entries,
   legend,
+  legendItems,
   notice,
   movable,
   openable,
   doneable,
   maxEntriesPerDay = 3,
   listStart,
+  chosenDay,
+  phoneLayout,
 }: {
   id: string;
   initialMode: "month" | "week" | "3day" | "5day";
@@ -965,6 +970,8 @@ function CalendarHarness({
   initialAnchor: string;
   entries: typeof calendarFixtureEntries;
   legend?: boolean;
+  /** Card 58 point 2: the legend the entries' colours come from; defaults to calendarLegend. */
+  legendItems?: readonly { slot: number; label: string; color?: string }[];
   notice?: ReactNode;
   movable?: boolean;
   openable?: boolean;
@@ -972,6 +979,10 @@ function CalendarHarness({
   doneable?: boolean;
   /** Card 33b: "today" starts the list at today with the Earlier fold. */
   listStart?: "period" | "today";
+  /** Card 58 (RFC 0013 item 19): the view declares a chosen day. The harness is the host: a press on any day moves the mark. */
+  chosenDay?: string;
+  /** Card 58: what a phone shows in place of the day list ("grid" shows the phone month grid). */
+  phoneLayout?: "list" | "grid";
 }): ReactNode {
   const [doneIds, setDoneIds] = useState<ReadonlySet<string>>(new Set());
   const [mode, setMode] = useState<"month" | "week" | "3day" | "5day">(initialMode);
@@ -979,6 +990,10 @@ function CalendarHarness({
   const [localEntries, setLocalEntries] = useState(entries);
   const [announcement, setAnnouncement] = useState<{ seq: number; text: string } | undefined>(undefined);
   const [openedId, setOpenedId] = useState<string | null>(null);
+  // Card 58: the chosen day the harness holds, like a renderer would. Starts
+  // on the prop; a press on any day moves it (onDayChosen is set only when the
+  // view declares chosen, i.e. when the prop is given).
+  const [chosen, setChosen] = useState<string | undefined>(chosenDay);
   const seqRef = useRef(0);
 
   const addDaysISO = (iso: string, n: number): string => {
@@ -1004,7 +1019,7 @@ function CalendarHarness({
           return { short: name.slice(0, 3), long: name };
         })
       : calendarWeekdays;
-  const days = calendarDays(dates, mode === "month" ? anchor : dates[0] ?? anchor, localEntries).map((d) => ({
+  const days = calendarDays(dates, mode === "month" ? anchor : dates[0] ?? anchor, localEntries, undefined, legendItems).map((d) => ({
     ...d,
     ...(d.entries.length > maxEntriesPerDay ? { overflow: { shown: maxEntriesPerDay, hidden: d.entries.length - maxEntriesPerDay } } : {}),
     entries: d.entries.map((e, i) => ({
@@ -1075,7 +1090,7 @@ function CalendarHarness({
         modes={harnessModes}
         weekdays={weekdays}
         days={days}
-        legend={legend === false ? [] : [...calendarLegend]}
+        legend={legend === false ? [] : [...(legendItems ?? calendarLegend)]}
         loading={false}
         {...(notice !== undefined ? { notice } : {})}
         {...(announcement ? { announcement } : {})}
@@ -1086,8 +1101,12 @@ function CalendarHarness({
         {...(listStart ? { listStart } : {})}
         {...(onMove ? { onMove } : {})}
         {...(onOpenEntry ? { onOpenEntry } : {})}
+        {...(phoneLayout !== undefined ? { phoneLayout } : {})}
+        {...(chosen !== undefined ? { chosenDay: chosen } : {})}
+        {...(chosenDay !== undefined ? { onDayChosen: (d: string) => setChosen(d) } : {})}
       />
       {openedId ? <p className="note">Opened entry: {openedId}</p> : null}
+      {chosen !== undefined ? <p className="note" data-part="chosen-note">Chosen day: {chosen}</p> : null}
     </>
   );
 }
@@ -1946,6 +1965,26 @@ export default function App(): ReactNode {
           {state("table-few-rows", "a few rows", <TableState caption="Sets (a few rows)" idPrefix="g-few" />)}
           {state("table-loading", "loading: skeleton rows hold the column geometry (card 15e)", <TableState caption="Sets (loading)" idPrefix="g-load" loading />)}
           {state("table-many-rows-long-text", "many rows and long cell text", <TableState caption="Sets (many rows)" many idPrefix="g-many" />)}
+          {state(
+            "table-two-col-phone",
+            "a short two-column table on a phone (320px frame): one line a row where it fits; the caption is the calendar page's table title — card 58",
+            <div className="phone-frame" style={{ inlineSize: "320px" }}>
+              <TableComponent
+                caption="Sets on the selected day"
+                columns={[
+                  { id: "item", headerId: "g-twocol-col-item", label: "Item", sortable: false },
+                  { id: "count", headerId: "g-twocol-col-count", label: "Count", sortable: false },
+                ]}
+                rows={[
+                  { id: "r1", cells: ["Squats", "12"] },
+                  { id: "r2", cells: ["Bench press", "8"] },
+                  { id: "r3", cells: ["Deadlift", "5"] },
+                ]}
+                onSort={() => {}}
+                empty="No sets yet"
+              />
+            </div>,
+          )}
           <TableSortStates />
           <TableGroupStates />
           <TableActionsStates />
@@ -2296,6 +2335,37 @@ export default function App(): ReactNode {
             "calendar-actions",
             "record actions on entries (one action: plain button; several: Actions… menu; danger Delete really deletes)",
             <ActionsCalendarHarness id="Training (actions)" />,
+          )}
+          {state(
+            "calendar-chosen",
+            "month with a chosen day (six weeks); the legend sits beside its entries; the chosen day is also the busy day (+2 more) — card 58",
+            <CalendarHarness id="Training (chosen)" initialMode="month" initialAnchor={CALENDAR_TODAY} entries={calendarFixtureEntries} chosenDay="2026-10-20" />,
+          )}
+          {state(
+            "calendar-reference-colours",
+            "an entry whose colour comes from a reference (slot hashed from the record id) agrees with the legend — card 58 point 2",
+            <CalendarHarness
+              id="Training (reference colours)"
+              initialMode="month"
+              initialAnchor={CALENDAR_TODAY}
+              entries={calendarReferenceEntries}
+              legendItems={calendarReferenceLegend}
+              chosenDay="2026-10-20"
+            />,
+          )}
+          {state(
+            "calendar-phone-grid",
+            "phone month grid (phoneLayout \"grid\", 390px container): days with entries and the chosen day are marked, every day a touch target — card 58",
+            <div className="phone-frame">
+              <CalendarHarness id="Training (phone grid)" initialMode="month" initialAnchor={CALENDAR_TODAY} entries={calendarFixtureEntries} chosenDay="2026-10-20" phoneLayout="grid" />
+            </div>,
+          )}
+          {state(
+            "calendar-phone-grid-320",
+            "the same grid in a 320px frame: the V2 touch-target numbers",
+            <div className="phone-frame" style={{ inlineSize: "320px" }}>
+              <CalendarHarness id="Training (phone grid 320)" initialMode="month" initialAnchor={CALENDAR_TODAY} entries={calendarFixtureEntries} chosenDay="2026-10-20" phoneLayout="grid" />
+            </div>,
           )}
         </section>
         <section id="group-board">

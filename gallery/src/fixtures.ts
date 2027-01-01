@@ -146,6 +146,8 @@ export interface CalendarFixtureEntry {
   readonly title: string;
   readonly detail?: string;
   readonly slot?: number;
+  /** Card 58 point 2: the #RRGGBB a reference's colorFrom resolved. The entry's swatch must paint from this, not from the record-id hash in `slot`. */
+  readonly color?: string;
   readonly movable: boolean;
   readonly pending?: boolean;
 }
@@ -168,6 +170,24 @@ export const calendarLegend = [
   { slot: 1, label: "Recovery" },
   { slot: 2, label: "Travel" },
   { slot: 3, label: "Appointments" },
+] as const;
+
+/**
+ * Card 58 point 2: entries whose colour comes from a reference. `slot` is the
+ * hash of the record id (what the engine painted from before card 58); `color`
+ * is the #RRGGBB the reference's colorFrom resolved. The legend carries the
+ * reference's own colour, so entry and legend must agree on the palette slot:
+ * #d13438 is palette slot 1, #464ea9 is palette slot 0 — neither equals the
+ * hashed slot, so a check that compares the two swatches fails before the fix.
+ */
+export const calendarReferenceEntries: readonly CalendarFixtureEntry[] = [
+  { id: "ref-7f3a", date: "2026-10-20", title: "Team sync", detail: "9:30am", slot: 5, color: "#d13438", movable: false },
+  { id: "ref-b21c", date: "2026-10-20", title: "Review", detail: "1:00pm", slot: 2, color: "#464ea9", movable: true },
+];
+
+export const calendarReferenceLegend = [
+  { slot: 5, label: "Team sync", color: "#d13438" },
+  { slot: 2, label: "Review", color: "#464ea9" },
 ] as const;
 
 /** 42 ISO dates (Sun-start, 6 weeks) covering the month containing `anchor`. */
@@ -202,6 +222,7 @@ export function calendarDays(
   monthAnchor: string,
   entries: readonly CalendarFixtureEntry[],
   pendingOverrides?: ReadonlySet<string>,
+  legend: readonly { slot: number; label: string }[] = calendarLegend,
 ): {
   date: string;
   dayOfMonth: number;
@@ -209,7 +230,7 @@ export function calendarDays(
   label: string;
   inMonth: boolean;
   isToday: boolean;
-  entries: { id: string; label: string; movable: boolean; pending: boolean; color?: { slot: number; label: string }; title: string; detail?: string }[];
+  entries: { id: string; label: string; movable: boolean; pending: boolean; color?: { slot: number; label: string; color?: string }; title: string; detail?: string }[];
 }[] {
   const month = fromISO(monthAnchor).getUTCMonth();
   return dates.map((date) => {
@@ -225,11 +246,13 @@ export function calendarDays(
       entries: dayEntries.map((e) => ({
         id: e.id,
         title: e.title,
-        label: `${e.title}${e.detail ? `, ${e.detail}` : ""}${e.slot !== undefined ? `, ${calendarLegend.find((l) => l.slot === e.slot)?.label ?? ""}` : ""}`,
+        label: `${e.title}${e.detail ? `, ${e.detail}` : ""}${e.slot !== undefined ? `, ${legend.find((l) => l.slot === e.slot)?.label ?? ""}` : ""}`,
         movable: e.movable,
         pending: pendingOverrides?.has(e.id) ?? (e.pending ?? false),
         ...(e.detail !== undefined ? { detail: e.detail } : {}),
-        ...(e.slot !== undefined ? { color: { slot: e.slot, label: calendarLegend.find((l) => l.slot === e.slot)?.label ?? "" } } : {}),
+        ...(e.slot !== undefined
+          ? { color: { slot: e.slot, label: legend.find((l) => l.slot === e.slot)?.label ?? "", ...(e.color !== undefined ? { color: e.color } : {}) } }
+          : {}),
       })),
     };
   });
