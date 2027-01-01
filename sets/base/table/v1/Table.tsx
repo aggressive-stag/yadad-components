@@ -190,7 +190,7 @@ export function Table({ caption, columns, rows, onSort, empty, actionsLabel, gro
   );
 
   return (
-    <div data-yadad="table" data-part="root">
+    <div data-yadad="table" data-part="root" data-column-count={columnCount}>
       <table data-part="table" role="table">
         <caption data-part="caption">{caption}</caption>
         <thead role="rowgroup">

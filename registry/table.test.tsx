@@ -37,6 +37,19 @@ describe("table markup", () => {
     const { container } = render(<Table caption="c" columns={columns} rows={rows} onSort={() => {}} empty="none" />);
     expect(container.querySelector('tr[data-yadad-row="r1"]')).not.toBeNull();
   });
+
+  it("marks the root with the rendered column count so a phone can draw a two-column table as one line a row (card 58)", () => {
+    const { container } = render(<Table caption="c" columns={columns} rows={rows} onSort={() => {}} empty="none" />);
+    expect(container.querySelector('[data-yadad="table"]')?.getAttribute("data-column-count")).toBe("2");
+    cleanup();
+
+    // The actions column counts: a two-column table whose rows carry actions
+    // renders three columns and is not a short two-column table.
+    const { container: withActions } = render(
+      <Table caption="c" columns={columns} rows={[{ id: "r1", cells: ["2026-01-01", "Ann"], actions: [action()] }]} onSort={() => {}} empty="none" />,
+    );
+    expect(withActions.querySelector('[data-yadad="table"]')?.getAttribute("data-column-count")).toBe("3");
+  });
 });
 
 describe("record actions (RFC 0007)", () => {

@@ -237,6 +237,7 @@
 
     :where([data-yadad="table"]) :where([data-part="row"]) > :where([data-part="cell"]) {
       display: flex;
+      flex-wrap: wrap;
       gap: var(--yadad-space-3);
       justify-content: space-between;
       align-items: baseline;
@@ -244,9 +245,17 @@
       overflow-wrap: anywhere;
     }
 
+    /* Card 58 point 5: the label column is the label's own width, floored at
+       40% so the column still reads as a column. A fixed 40% column is
+       narrower than a long word at 200% text, and overflow-wrap: anywhere
+       then breaks the word inside ("Ite/m", "Weigh/t"). Sizing to the content
+       keeps the word whole; the value wraps below the label when the pair no
+       longer fits (flex-wrap above), and a label longer than the whole cell
+       still breaks inside it rather than widening the row (card 41). */
     :where([data-yadad="table"]) :where([data-part="cell"])::before {
       content: attr(data-label);
-      flex: 0 0 40%;
+      flex: 0 1 auto;
+      min-inline-size: 40%;
       font-weight: 600;
       color: var(--yadad-table-label-color, var(--yadad-color-text-muted));
     }
@@ -293,6 +302,29 @@
 
     :where([data-yadad="table"]) :where([data-part="cell"][data-col="actions"]) > :where([data-part="actions"]) {
       flex: 1 1 100%;
+    }
+
+    /* Card 58 point 4: a two-column table on a phone is a tall stack of
+       cards — about 180 px a row, each cell its own line inside the card.
+       Where the row's content fits, draw it as one line: the two cells sit
+       side by side, each its label hugging its value. A cell whose content
+       does not fit takes a line of its own below, no taller than the card
+       it replaces. The row stays the block card card 52's checks assert;
+       the cells are the inline-level boxes, so the row's display never
+       changes. The component marks the root data-column-count (the rendered
+       column count, actions included) so this rule knows the table has two
+       columns. */
+    :where([data-yadad="table"][data-column-count="2"]) :where([data-part="row"]) > :where([data-part="cell"]) {
+      display: inline-flex;
+      vertical-align: top;
+    }
+
+    /* On the one-line row the label hugs its value: no 40% column to squeeze
+       the value into a narrow half, and no percentage floor to resolve
+       against an intrinsic width. */
+    :where([data-yadad="table"][data-column-count="2"]) :where([data-part="cell"])::before {
+      flex: 0 1 auto;
+      min-inline-size: 0;
     }
   }
 
