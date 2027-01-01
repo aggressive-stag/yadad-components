@@ -1,6 +1,6 @@
 /**
  * Real-browser check for card 58 points 3-5: the phone table faults the
- * fitnotes calendar page showed. At the desktop viewport (the 320px
+ * calendar page showed. At the desktop viewport (the 320px
  * phone-frame states carry their own content width), in light and dark, at
  * 100% and 200% text.
  *
