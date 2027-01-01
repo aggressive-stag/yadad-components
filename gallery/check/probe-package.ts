@@ -30,7 +30,16 @@ const check = (name: string, ok: boolean, detail = ""): void => {
 const run = (cmd: string, args: string[], cwd: string): string => execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: "pipe" });
 
 try {
-  run("corepack", ["pnpm", "pack", "--pack-destination", tmp], root);
+  // The repo pins pnpm through corepack; where corepack is not installed
+  // (this machine runs pnpm directly), pack with pnpm itself — the same
+  // pack the consumer installs.
+  let pm = "corepack";
+  try {
+    execFileSync("corepack", ["--version"], { stdio: "pipe" });
+  } catch {
+    pm = "pnpm";
+  }
+  run(pm, pm === "corepack" ? ["pnpm", "pack", "--pack-destination", tmp] : ["pack", "--pack-destination", tmp], root);
   const tarball = readdirSync(tmp).find((f) => f.endsWith(".tgz"))!;
   writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ name: "consumer", private: true, type: "module" }));
   run("npm", ["install", "--legacy-peer-deps", "--no-audit", "--no-fund", "--ignore-scripts", `./${tarball}`], tmp);

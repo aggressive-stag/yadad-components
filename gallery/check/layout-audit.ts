@@ -71,6 +71,12 @@ const ACCEPT: AcceptEntry[] = [
     why: "the phone week-map owns its horizontal scroll by design (calendar.css, card 32a): seven 44px tracks need 308px against a 262px content box at 320, so the map scrolls and every day button keeps the 44px tap floor — the component scrolls, the page never does",
   },
   {
+    defect: "V2",
+    component: "calendar",
+    part: "phone-grid",
+    why: "the phone month grid owns its horizontal scroll by design (calendar.css, card 58): the same contract the week-map navigator uses (32a) — seven 44px tracks need 308px against the 244px content box at 320, so the map scrolls and every day keeps the 44px tap floor; the component scrolls, the page never does",
+  },
+  {
     defect: "V1",
     component: "text",
     part: "input",

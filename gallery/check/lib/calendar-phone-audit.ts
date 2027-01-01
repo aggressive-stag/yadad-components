@@ -20,11 +20,16 @@
  *        whatever the set shows is checked, including out-of-month days
  *        that carry entries (those are shown on purpose).
  *   (a') A per-mode visibility table: parts that must be visible and parts
- *        that must be hidden. The mode (agenda vs grid) is decided per root
- *        from the root's own inline size against the same 50ch threshold the
- *        set's @container rule uses — not from the viewport, because hosts
- *        legitimately pad or frame the calendar. Cards edit this table (31d
- *        flips the date parts, 32a adds the navigator); keep it in sync.
+ *        that must be hidden. The mode (agenda vs grid vs phone-grid) is
+ *        decided per root from the root's own inline size against the same
+ *        50ch threshold the set's @container rule uses — not from the
+ *        viewport, because hosts legitimately pad or frame the calendar.
+ *        A root that asks for the phone month grid (phoneLayout "grid",
+ *        card 58) and is narrow enough to show it is in phone-grid mode:
+ *        the grid takes the agenda's place, so the agenda's table and its
+ *        agenda-only checks do not apply. Cards edit this table (31d
+ *        flips the date parts, 32a adds the navigator, 58 adds the phone
+ *        grid); keep it in sync.
  *   (b)  In agenda mode, each rendered content-bearing [data-part="entries"]
  *        fills >= 90% of its root's inline size. Root-relative, not
  *        viewport-relative: hosts may wrap the calendar in page padding.
@@ -71,7 +76,7 @@ function auditCalendarPhone(options?: CalendarPhoneAuditOptions): CalendarPhoneF
   // `showWhenEntries` scopes a must-be-visible rule to days that contain an
   // entry — out-of-month days *without* entries are hidden by the reflow on
   // purpose and are not checked.
-  const VISIBILITY: { agenda: VisibilityRow; grid: VisibilityRow } = {
+  const VISIBILITY: { agenda: VisibilityRow; grid: VisibilityRow; phoneGrid: VisibilityRow } = {
     agenda: {
       agenda: true,
       show: ["day-weekday", "day-number", "grid", "navigator", "navigator-toggle"],
@@ -82,6 +87,17 @@ function auditCalendarPhone(options?: CalendarPhoneAuditOptions): CalendarPhoneF
       agenda: false,
       show: ["weekday-row", "day-number", "grid", "day"],
       hide: ["day-date", "day-weekday", "navigator", "navigator-toggle", "earlier-toggle"],
+    },
+    // Card 58: the phone month grid (phoneLayout "grid" on a phone) takes
+    // the agenda's place — the day list, the navigator and the Earlier fold
+    // give way to the grid (calendar.css), so the agenda's table and its
+    // agenda-only checks do not apply. The grid's own contract (42 days,
+    // the marks, the chosen day, the 44px floor) is gallery/check/
+    // calendar-chosen.ts's job; this row only pins the swap itself.
+    phoneGrid: {
+      agenda: true,
+      show: ["phone-grid"],
+      hide: ["grid", "navigator", "navigator-toggle", "earlier-toggle"],
     },
   };
 
@@ -230,8 +246,16 @@ function auditCalendarPhone(options?: CalendarPhoneAuditOptions): CalendarPhoneF
     const chWidth = probe.getBoundingClientRect().width / 10 || 8;
     probe.remove();
     const inAgenda = rootBox.width <= chWidth * 50;
-    const table = inAgenda ? VISIBILITY.agenda : VISIBILITY.grid;
-    const mode = inAgenda ? "agenda" : "grid";
+    // Card 58: a phone that asks for the month grid (phoneLayout "grid")
+    // shows the phone month grid in place of the agenda — the day list, the
+    // navigator and the Earlier fold give way to it. The grid only renders
+    // inside the phone container query, so a wide root with the prop set is
+    // still the desktop grid. The agenda's visibility table and its
+    // agenda-only checks do not apply to that root.
+    const phoneGridEl = root.querySelector('[data-part="phone-grid"]');
+    const inPhoneGrid = inAgenda && root.getAttribute("data-phone-layout") === "grid" && !!phoneGridEl && rendered(phoneGridEl);
+    const table = inPhoneGrid ? VISIBILITY.phoneGrid : inAgenda ? VISIBILITY.agenda : VISIBILITY.grid;
+    const mode = inPhoneGrid ? "phone-grid" : inAgenda ? "agenda" : "grid";
 
     // (a) no rendered, content-bearing [data-part] is zero-size
     for (const el of root.querySelectorAll("[data-part]")) {
@@ -301,7 +325,7 @@ function auditCalendarPhone(options?: CalendarPhoneAuditOptions): CalendarPhoneF
     // earlier day WITH entries shows again. Either way: today is the first
     // visible day, and the toggle is labelled Earlier (<count>) with count
     // the number of earlier days that carry entries.
-    if (inAgenda) {
+    if (mode === "agenda") {
       const toggle = root.querySelector<HTMLButtonElement>('[data-part="earlier-toggle"]');
       if (toggle) {
         const earlier = Array.from(root.querySelectorAll('[data-part="day"][data-earlier="true"]'));
@@ -344,7 +368,7 @@ function auditCalendarPhone(options?: CalendarPhoneAuditOptions): CalendarPhoneF
     }
 
     // (b) in agenda mode the entries list fills the root's inline size
-    if (inAgenda) {
+    if (mode === "agenda") {
       // (e) card 31e: the pinned day head. position:sticky alone is not
       // enough — inside a non-scroll overflow:hidden ancestor it never
       // sticks, so the grid's own clip must be gone; and the band must be
